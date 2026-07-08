@@ -93,7 +93,7 @@ func (lgr *Logger) logMessage(level string, msgLevel int, v ...interface{}) {
 	fields := lgr.formatFields()
 	message := fmt.Sprint(v...)
 
-	lgr.Logger.Println(prefix + fields + " " + message)
+	lgr.Println(prefix + fields + " " + message)
 }
 
 func (lgr *Logger) Debug(v ...interface{}) {

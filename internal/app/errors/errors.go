@@ -3,11 +3,11 @@ package app_errors
 import "errors"
 
 var (
-	ErrNotFound           = errors.New("Not Found")
-	ErrInvalidArgument    = errors.New("Invalid argument")
-	ErrUnauthorized       = errors.New("Unauthorized")
-	ErrConflict           = errors.New("Conflict")
-	ErrInvalidCredentials = errors.New("Invalid Credentials")
+	ErrNotFound           = errors.New("not found")
+	ErrInvalidArgument    = errors.New("invalid argument")
+	ErrUnauthorized       = errors.New("unauthorized")
+	ErrConflict           = errors.New("conflict")
+	ErrInvalidCredentials = errors.New("invalid credentials")
 )
 
 type withMessage struct {
