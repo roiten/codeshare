@@ -30,10 +30,7 @@ func Logger(log *app_logger.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requestID := r.Header.Get("X-Request-ID")
-			l := log.With(
-				fmt.Sprintf("request_id %v", requestID),
-				fmt.Sprintf("url %v", r.URL.String()),
-			)
+			l := log.With(fmt.Sprintf("request_id %v url %v", requestID, r.URL.String()))
 
 			ctx := context.WithValue(r.Context(), "log", l)
 			next.ServeHTTP(w, r.WithContext(ctx))
@@ -52,6 +49,7 @@ func Panic() Middleware {
 			defer func() {
 				if p := recover(); p != nil {
 					responseHandler.PanicResponse(p, "during handle http request got unexpected panic")
+					// log.Error(string(debug.Stack()))
 				}
 			}()
 

@@ -40,7 +40,7 @@ func (h *HTTPServer) RegisterAPIRouter(routers ...*APIVersionRouter) {
 	}
 }
 
-func (h *HTTPServer) Run(ctx context.Context) error { //что такое контекс и почему мы ждем его отмены
+func (h *HTTPServer) Run(ctx context.Context) error {
 	mux := app_http_middleware.ChainMiddleware(h.mux, h.middleware...)
 
 	server := &http.Server{

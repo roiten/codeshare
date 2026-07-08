@@ -1,0 +1,31 @@
+package users_transport_http
+
+import (
+	app_logger "codeshare/internal/app/logger"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+	"strconv"
+)
+
+func (h *UsersHTTPHandler) DeleteUser(
+	rw http.ResponseWriter,
+	r *http.Request,
+) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		responseHandler.ErrorResponse(err, "invalid user id")
+		return
+	}
+
+	err = h.usersService.DeleteUser(ctx, id)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to delete user")
+		return
+	}
+
+	responseHandler.JSONResponse(nil, http.StatusOK)
+}
