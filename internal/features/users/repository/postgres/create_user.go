@@ -2,8 +2,14 @@ package users_repository_postgres
 
 import (
 	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
 	"context"
+	"errors"
+
+	"github.com/lib/pq"
 )
+
+const postgresUniqueViolationCode = "23505"
 
 func (r *UsersRepository) CreateUser(
 	ctx context.Context,
@@ -23,10 +29,15 @@ func (r *UsersRepository) CreateUser(
 		ctx,
 		query,
 		user.Email,
-		"hash",
+		user.PasswordHash,
 	).Scan(&user.ID)
 
 	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && string(pqErr.Code) == postgresUniqueViolationCode {
+			return domain.User{}, app_errors.NewConflict("user with this email already exists")
+		}
+
 		return domain.User{}, err
 	}
 

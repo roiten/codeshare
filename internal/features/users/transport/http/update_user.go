@@ -1,6 +1,7 @@
 package users_transport_http
 
 import (
+	"codeshare/internal/app/auth"
 	"codeshare/internal/app/domain"
 	app_logger "codeshare/internal/app/logger"
 	app_http_request "codeshare/internal/app/transport/http/request"
@@ -9,7 +10,6 @@ import (
 )
 
 type ChangePasswordRequest struct {
-	ID          int    `json:"id" validate:"required"`
 	OldPassword string `json:"oldPassword" validate:"required,min=3,max=100"`
 	NewPassword string `json:"newPassword" validate:"required,min=3,max=100"`
 }
@@ -26,10 +26,16 @@ func (h *UsersHTTPHandler) ChangePassword(rw http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	err := h.usersService.ChangePassword(
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
+	err = h.usersService.ChangePassword(
 		ctx,
 		domain.NewChangePassword(
-			request.ID,
+			userID,
 			request.OldPassword,
 			request.NewPassword,
 		),
@@ -43,7 +49,6 @@ func (h *UsersHTTPHandler) ChangePassword(rw http.ResponseWriter, r *http.Reques
 }
 
 type UpdateEmailRequest struct {
-	ID    int    `json:"id" validate:"required"`
 	Email string `json:"email" validate:"required,min=3,max=30,email"`
 }
 
@@ -64,10 +69,16 @@ func (h *UsersHTTPHandler) UpdateEmail(rw http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
 	user, err := h.usersService.UpdateEmail(
 		ctx,
 		domain.NewUpdateEmail(
-			request.ID,
+			userID,
 			request.Email,
 		),
 	)

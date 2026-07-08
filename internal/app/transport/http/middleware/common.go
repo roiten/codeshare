@@ -1,11 +1,14 @@
 package app_http_middleware
 
 import (
+	"codeshare/internal/app/auth"
+	app_errors "codeshare/internal/app/errors"
 	app_logger "codeshare/internal/app/logger"
 	app_http_response "codeshare/internal/app/transport/http/response"
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +25,37 @@ func RequestID() Middleware {
 			w.Header().Set("X-Request-ID", requestId)
 
 			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func Auth(tokenManager *auth.TokenManager) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			log := app_logger.FromContext(ctx)
+			responseHandler := app_http_response.NewHTTPResponseHandler(log, w)
+
+			header := r.Header.Get("Authorization")
+			if header == "" {
+				responseHandler.ErrorResponse(app_errors.ErrUnauthorized, "authorization header is required")
+				return
+			}
+
+			const bearerPrefix = "Bearer "
+			if !strings.HasPrefix(header, bearerPrefix) {
+				responseHandler.ErrorResponse(app_errors.ErrUnauthorized, "authorization header must use bearer token")
+				return
+			}
+
+			claims, err := tokenManager.ParseAccessToken(strings.TrimSpace(strings.TrimPrefix(header, bearerPrefix)))
+			if err != nil {
+				responseHandler.ErrorResponse(err, "invalid access token")
+				return
+			}
+
+			ctx = auth.ContextWithUserID(ctx, claims.UserID)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

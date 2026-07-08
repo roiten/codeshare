@@ -1,10 +1,10 @@
 package users_transport_http
 
 import (
+	"codeshare/internal/app/auth"
 	app_logger "codeshare/internal/app/logger"
 	app_http_response "codeshare/internal/app/transport/http/response"
 	"net/http"
-	"strconv"
 )
 
 type GetUserResponse struct {
@@ -12,7 +12,7 @@ type GetUserResponse struct {
 	Email string `json:"email"`
 }
 
-func (h *UsersHTTPHandler) GetUserByID(
+func (h *UsersHTTPHandler) GetCurrentUser(
 	rw http.ResponseWriter,
 	r *http.Request,
 ) {
@@ -20,9 +20,9 @@ func (h *UsersHTTPHandler) GetUserByID(
 	log := app_logger.FromContext(ctx)
 	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
 
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := auth.UserIDFromContext(ctx)
 	if err != nil {
-		responseHandler.ErrorResponse(err, "invalid user id")
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
 		return
 	}
 

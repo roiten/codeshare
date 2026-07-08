@@ -3,7 +3,9 @@ package users_service
 import (
 	"codeshare/internal/app/auth"
 	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -29,6 +31,10 @@ func (s *UsersService) CreateUser(
 
 	user, err = s.usersRepository.CreateUser(ctx, user)
 	if err != nil {
+		if errors.Is(err, app_errors.ErrConflict) {
+			return domain.User{}, err
+		}
+
 		return domain.User{}, fmt.Errorf("create user: %w", err)
 	}
 

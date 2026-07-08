@@ -8,22 +8,23 @@ import (
 	"net/http"
 )
 
-type CreateUserRequest struct {
+type RegisterRequest struct {
 	Email    string  `json:"email" validate:"omitempty,min=3,max=30,email"`
 	Password *string `json:"password" validate:"required,min=3,max=100"`
 }
 
-type CreateUserResponse struct {
-	ID    int    `json:"id"`
-	Email string `json:"email"`
+type AuthResponse struct {
+	ID          int    `json:"id"`
+	Email       string `json:"email"`
+	AccessToken string `json:"accessToken"`
 }
 
-func (h *UsersHTTPHandler) CreateUser(rw http.ResponseWriter, r *http.Request) {
+func (h *UsersHTTPHandler) Register(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	log := app_logger.FromContext(ctx)
 	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
 
-	var request CreateUserRequest
+	var request RegisterRequest
 	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
 		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
 		return
@@ -36,20 +37,31 @@ func (h *UsersHTTPHandler) CreateUser(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := createUserDtoFromDomain(domainUserCreated)
+	response, err := h.authDtoFromDomain(domainUserCreated)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to create access token")
+		return
+	}
+
 	responseHandler.JSONResponse(response, http.StatusCreated)
 }
 
-func createUserDomainFromDTO(dto CreateUserRequest) domain.CreateUser {
+func createUserDomainFromDTO(dto RegisterRequest) domain.CreateUser {
 	return domain.NewCreateUser(
 		dto.Email,
 		*dto.Password,
 	)
 }
 
-func createUserDtoFromDomain(dto domain.User) CreateUserResponse {
-	return CreateUserResponse{
-		ID:    dto.ID,
-		Email: dto.Email,
+func (h *UsersHTTPHandler) authDtoFromDomain(dto domain.User) (AuthResponse, error) {
+	token, err := h.tokenManager.NewAccessToken(dto.ID)
+	if err != nil {
+		return AuthResponse{}, err
 	}
+
+	return AuthResponse{
+		ID:          dto.ID,
+		Email:       dto.Email,
+		AccessToken: token,
+	}, nil
 }

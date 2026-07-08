@@ -3,6 +3,7 @@ package users_service
 import (
 	"codeshare/internal/app/auth"
 	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
 	"context"
 	"fmt"
 )
@@ -22,7 +23,7 @@ func (s *UsersService) ChangePassword(
 	}
 
 	if err := auth.CheckPassword(user.PasswordHash, req.OldPassword); err != nil {
-		return fmt.Errorf("invalid old password")
+		return fmt.Errorf("invalid old password: %w", app_errors.ErrInvalidCredentials)
 	}
 
 	hash, err := auth.HashPassword(req.NewPassword)

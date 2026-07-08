@@ -16,7 +16,8 @@ func (r *UsersRepository) GetUserByID(
 	query := `
 	SELECT
 		id,
-		email
+		email,
+		password_hash
 	FROM users
 	WHERE id = $1;
 	`
@@ -30,6 +31,7 @@ func (r *UsersRepository) GetUserByID(
 	).Scan(
 		&user.ID,
 		&user.Email,
+		&user.PasswordHash,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -51,7 +53,8 @@ func (r *UsersRepository) GetUserByEmail(
 	query := `
 	SELECT
 		id,
-		email
+		email,
+		password_hash
 	FROM users
 	WHERE email = $1;
 	`
@@ -65,6 +68,7 @@ func (r *UsersRepository) GetUserByEmail(
 	).Scan(
 		&user.ID,
 		&user.Email,
+		&user.PasswordHash,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {

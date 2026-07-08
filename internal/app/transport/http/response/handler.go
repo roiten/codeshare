@@ -39,6 +39,14 @@ func (h *HTTPResponseHandler) ErrorResponse(err error, msg string) {
 		statusCode = http.StatusConflict
 		h.log.WithError(err).Warn(msg)
 
+	case errors.Is(err, app_errors.ErrUnauthorized):
+		statusCode = http.StatusUnauthorized
+		h.log.WithError(err).Warn(msg)
+
+	case errors.Is(err, app_errors.ErrInvalidCredentials):
+		statusCode = http.StatusUnauthorized
+		h.log.WithError(err).Warn(msg)
+
 	default:
 		statusCode = http.StatusInternalServerError
 		h.log.WithError(err).Error(msg)

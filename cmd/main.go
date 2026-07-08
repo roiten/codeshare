@@ -1,6 +1,7 @@
 package main
 
 import (
+	"codeshare/internal/app/auth"
 	app_logger "codeshare/internal/app/logger"
 	"codeshare/internal/app/storage/postgres"
 	app_http_middleware "codeshare/internal/app/transport/http/middleware"
@@ -48,7 +49,8 @@ func main() {
 
 	repo := users_repository_postgres.NewUsersRepository(db)
 	service := users_service.NewUsersService(repo)
-	handler := users_transport_http.NewUsersHTTPHandler(service)
+	tokenManager := auth.NewTokenManager(auth.NewConfigMust())
+	handler := users_transport_http.NewUsersHTTPHandler(service, tokenManager)
 	usersRoutes := handler.Routes()
 
 	apiVersionRouter := app_http_server.NewAPIVersionRouter(app_http_server.ApiVersion1)
