@@ -12,10 +12,14 @@ type UsersHTTPHandler struct {
 }
 
 type UsersService interface {
-	CreateUser(ctx context.Context, user domain.User) (domain.User, error)
+	CreateUser(ctx context.Context, user domain.CreateUser) (domain.User, error)
+
 	GetUserByID(ctx context.Context, userId int) (domain.User, error)
 	GetUserByEmail(ctx context.Context, email string) (domain.User, error)
-	UpdateUser(ctx context.Context, user domain.User) (domain.User, error)
+
+	UpdateEmail(ctx context.Context, req domain.UpdateEmail) (domain.User, error)
+	ChangePassword(ctx context.Context, req domain.ChangePassword) error
+
 	DeleteUser(ctx context.Context, userId int) error
 }
 
@@ -33,9 +37,14 @@ func (h *UsersHTTPHandler) Routes() []app_http_server.Route {
 			Handler: h.CreateUser,
 		},
 		{
-			Method:  http.MethodPost,
-			Path:    "/user/update",
-			Handler: h.UpdateUser,
+			Method:  http.MethodPatch,
+			Path:    "/user/email",
+			Handler: h.UpdateEmail,
+		},
+		{
+			Method:  http.MethodPatch,
+			Path:    "/user/password",
+			Handler: h.ChangePassword,
 		},
 		{
 			Method:  http.MethodGet,

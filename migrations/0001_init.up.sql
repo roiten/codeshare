@@ -1,6 +1,5 @@
 CREATE TABLE users (
 	id BIGSERIAL PRIMARY KEY,
-	nickname VARCHAR(30) NOT NULL,
 	email VARCHAR(255) UNIQUE,
 	password_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

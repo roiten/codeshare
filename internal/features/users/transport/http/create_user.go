@@ -9,16 +9,13 @@ import (
 )
 
 type CreateUserRequest struct {
-	Nickname string  `json:"nickname" validate:"required,min=3,max=30"`
-	Email    *string `json:"email" validate:"omitempty,min=3,max=30,email"`
-	Password string  `json:"password" validate:"required,min=3,max=100"`
+	Email    string  `json:"email" validate:"omitempty,min=3,max=30,email"`
+	Password *string `json:"password" validate:"required,min=3,max=100"`
 }
 
 type CreateUserResponse struct {
-	ID       int     `json:"id"`
-	Nickname string  `json:"nickname"`
-	Email    *string `json:"email"`
-	Password string  `json:"password"`
+	ID    int    `json:"id"`
+	Email string `json:"email"`
 }
 
 func (h *UsersHTTPHandler) CreateUser(rw http.ResponseWriter, r *http.Request) {
@@ -33,24 +30,26 @@ func (h *UsersHTTPHandler) CreateUser(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	domainUser := createUserDomainFromDTO(request)
-	domainUser, err := h.usersService.CreateUser(ctx, domainUser)
+	domainUserCreated, err := h.usersService.CreateUser(ctx, domainUser)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to create user")
 		return
 	}
 
-	response := createUserDtoFromDomain(domainUser)
+	response := createUserDtoFromDomain(domainUserCreated)
 	responseHandler.JSONResponse(response, http.StatusCreated)
 }
 
-func createUserDomainFromDTO(dto CreateUserRequest) domain.User {
-	return domain.NewUserUninit(dto.Nickname, dto.Email)
+func createUserDomainFromDTO(dto CreateUserRequest) domain.CreateUser {
+	return domain.NewCreateUser(
+		dto.Email,
+		*dto.Password,
+	)
 }
 
 func createUserDtoFromDomain(dto domain.User) CreateUserResponse {
 	return CreateUserResponse{
-		ID:       dto.ID,
-		Nickname: dto.Nickname,
-		Email:    dto.Email,
+		ID:    dto.ID,
+		Email: dto.Email,
 	}
 }

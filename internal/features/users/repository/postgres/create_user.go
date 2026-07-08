@@ -12,20 +12,18 @@ func (r *UsersRepository) CreateUser(
 
 	query := `
 	INSERT INTO users (
-		nickname,
 		email,
 		password_hash
 	)
-	VALUES ($1, $2, $3)
+	VALUES ($1, $2)
 	RETURNING id;
 	`
 
 	err := r.db.QueryRowContext(
 		ctx,
 		query,
-		user.Nickname,
 		user.Email,
-		"",
+		"hash",
 	).Scan(&user.ID)
 
 	if err != nil {

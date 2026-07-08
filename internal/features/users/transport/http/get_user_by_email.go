@@ -23,9 +23,8 @@ func (h *UsersHTTPHandler) GetUserByEmail(
 	}
 
 	response := GetUserResponse{
-		ID:       user.ID,
-		Nickname: user.Nickname,
-		Email:    user.Email,
+		ID:    user.ID,
+		Email: user.Email,
 	}
 
 	responseHandler.JSONResponse(response, http.StatusOK)

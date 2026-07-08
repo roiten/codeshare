@@ -8,49 +8,76 @@ import (
 	"net/http"
 )
 
-type UpdateUserRequest struct {
-	ID       int     `json:"id" validate:"required"`
-	Nickname string  `json:"nickname" validate:"required,min=3,max=30"`
-	Email    *string `json:"email" validate:"omitempty,min=3,max=30,email"`
+type ChangePasswordRequest struct {
+	ID          int    `json:"id" validate:"required"`
+	OldPassword string `json:"oldPassword" validate:"required,min=3,max=100"`
+	NewPassword string `json:"newPassword" validate:"required,min=3,max=100"`
 }
 
-type UpdateUserResponse struct {
-	ID       int     `json:"id"`
-	Nickname string  `json:"nickname"`
-	Email    *string `json:"email"`
-}
-
-func (h *UsersHTTPHandler) UpdateUser(rw http.ResponseWriter, r *http.Request) {
+func (h *UsersHTTPHandler) ChangePassword(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+
 	log := app_logger.FromContext(ctx)
 	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
 
-	var request UpdateUserRequest
+	var request ChangePasswordRequest
 	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
 		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
 		return
 	}
 
-	domainUser := updateUserDomainFromDTO(request)
-	domainUser, err := h.usersService.UpdateUser(ctx, domainUser)
+	err := h.usersService.ChangePassword(
+		ctx,
+		domain.NewChangePassword(
+			request.ID,
+			request.OldPassword,
+			request.NewPassword,
+		),
+	)
 	if err != nil {
-		responseHandler.ErrorResponse(err, "failed to update user")
+		responseHandler.ErrorResponse(err, "failed to change password")
 		return
 	}
 
-	response := updateUserDtoFromDomain(domainUser)
-	responseHandler.JSONResponse(response, http.StatusOK)
+	rw.WriteHeader(http.StatusNoContent)
 }
 
-func updateUserDomainFromDTO(dto UpdateUserRequest) domain.User {
-	return domain.NewUser(dto.ID, dto.Nickname, dto.Email)
-
+type UpdateEmailRequest struct {
+	ID    int    `json:"id" validate:"required"`
+	Email string `json:"email" validate:"required,min=3,max=30,email"`
 }
 
-func updateUserDtoFromDomain(dto domain.User) UpdateUserResponse {
-	return UpdateUserResponse{
-		ID:       dto.ID,
-		Nickname: dto.Nickname,
-		Email:    dto.Email,
+type UpdateEmailResponse struct {
+	ID    int    `json:"id"`
+	Email string `json:"email"`
+}
+
+func (h *UsersHTTPHandler) UpdateEmail(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request UpdateEmailRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
 	}
+
+	user, err := h.usersService.UpdateEmail(
+		ctx,
+		domain.NewUpdateEmail(
+			request.ID,
+			request.Email,
+		),
+	)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to update email")
+		return
+	}
+
+	responseHandler.JSONResponse(UpdateEmailResponse{
+		ID:    user.ID,
+		Email: user.Email,
+	}, http.StatusOK)
 }

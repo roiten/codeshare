@@ -8,9 +8,8 @@ import (
 )
 
 type GetUserResponse struct {
-	ID       int     `json:"id"`
-	Nickname string  `json:"nickname"`
-	Email    *string `json:"email"`
+	ID    int    `json:"id"`
+	Email string `json:"email"`
 }
 
 func (h *UsersHTTPHandler) GetUserByID(
@@ -34,9 +33,8 @@ func (h *UsersHTTPHandler) GetUserByID(
 	}
 
 	response := GetUserResponse{
-		ID:       user.ID,
-		Nickname: user.Nickname,
-		Email:    user.Email,
+		ID:    user.ID,
+		Email: user.Email,
 	}
 
 	responseHandler.JSONResponse(response, http.StatusOK)

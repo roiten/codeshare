@@ -16,7 +16,6 @@ func (r *UsersRepository) GetUserByID(
 	query := `
 	SELECT
 		id,
-		nickname,
 		email
 	FROM users
 	WHERE id = $1;
@@ -30,7 +29,6 @@ func (r *UsersRepository) GetUserByID(
 		id,
 	).Scan(
 		&user.ID,
-		&user.Nickname,
 		&user.Email,
 	)
 
@@ -53,7 +51,6 @@ func (r *UsersRepository) GetUserByEmail(
 	query := `
 	SELECT
 		id,
-		nickname,
 		email
 	FROM users
 	WHERE email = $1;
@@ -67,7 +64,6 @@ func (r *UsersRepository) GetUserByEmail(
 		email,
 	).Scan(
 		&user.ID,
-		&user.Nickname,
 		&user.Email,
 	)
 

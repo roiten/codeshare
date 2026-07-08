@@ -1,6 +1,7 @@
 package users_service
 
 import (
+	"codeshare/internal/app/auth"
 	"codeshare/internal/app/domain"
 	"context"
 	"fmt"
@@ -8,13 +9,25 @@ import (
 
 func (s *UsersService) CreateUser(
 	ctx context.Context,
-	user domain.User,
+	req domain.CreateUser,
 ) (domain.User, error) {
-	if err := user.Validate(); err != nil {
-		return domain.User{}, fmt.Errorf("validate user domain: %w", err)
+
+	if err := req.Validate(); err != nil {
+		return domain.User{}, err
 	}
 
-	user, err := s.usersRepository.CreateUser(ctx, user)
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	user := domain.NewUser(
+		domain.UninitID,
+		req.Email,
+		hash,
+	)
+
+	user, err = s.usersRepository.CreateUser(ctx, user)
 	if err != nil {
 		return domain.User{}, fmt.Errorf("create user: %w", err)
 	}
