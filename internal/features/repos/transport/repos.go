@@ -54,6 +54,11 @@ func (h *RepositoriesHTTPHandler) Routes() []app_http_server.Route {
 			Path:    "/repository/patches/{repositoryId}",
 			Handler: h.GetPatches,
 		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/repositories",
+			Handler: h.GetRepositories,
+		},
 	}
 }
 
@@ -158,6 +163,28 @@ func (h *RepositoriesHTTPHandler) GetPatches(
 
 	response.JSONResponse(
 		result,
+		http.StatusOK,
+	)
+}
+
+type GetRepositoriesResponse struct {
+	ID int `json:"id"`
+}
+
+func (h *RepositoriesHTTPHandler) GetRepositories(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+
+	response := app_response.NewHTTPResponseHandler(
+		h.log,
+		w,
+	)
+
+	response.JSONResponse(
+		GetRepositoriesResponse{
+			ID: 1,
+		},
 		http.StatusOK,
 	)
 }
