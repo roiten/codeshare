@@ -1,0 +1,1 @@
+.list { padding: 8px; margin: 0; list-style: none; }.list button { width: 100%; padding: 11px 12px; border: 0; border-radius: 7px; color: #334155; text-align: left; background: transparent; }.list button:hover { background: #f1f5f9; }.list .selected { color: #1d4ed8; background: #dbeafe; font-weight: 700; }.empty { padding: 16px; margin: 0; color: #64748b; font-size: 14px; }
