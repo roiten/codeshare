@@ -2,3 +2,5 @@
 go.sum
 codeshare.zip
 logs/
+web/node_modules/
+web/dist/

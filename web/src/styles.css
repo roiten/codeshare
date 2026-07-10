@@ -1,0 +1,481 @@
+:root {
+  color: #18201f;
+  background: #f6f7f4;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.66;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 26px;
+  border-right: 1px solid #d9ded6;
+  background: #ffffff;
+}
+
+.brand,
+.session {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 8px;
+  background: #1f3b36;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.brand strong,
+.session strong {
+  display: block;
+}
+
+.brand span,
+.session span,
+.panel-title p,
+.patch-row p,
+.muted-row {
+  color: #66706b;
+}
+
+.session {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #d9ded6;
+  border-radius: 8px;
+  background: #f8faf7;
+}
+
+.session div {
+  min-width: 0;
+}
+
+.session strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-panel {
+  display: grid;
+  grid-template-columns: minmax(280px, 560px) minmax(300px, 420px);
+  align-items: center;
+  gap: 56px;
+  padding: 8vh 7vw;
+}
+
+.auth-copy h1,
+.workspace-header h1 {
+  margin: 0;
+  font-size: clamp(36px, 6vw, 70px);
+  line-height: 0.95;
+  letter-spacing: 0;
+}
+
+.auth-copy p {
+  max-width: 620px;
+  color: #59645f;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: #b0522d;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.panel {
+  border: 1px solid #d9ded6;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 16px 36px rgba(41, 54, 49, 0.08);
+}
+
+.auth-card,
+.import-panel,
+.repositories-panel,
+.patches-panel,
+.profile-panel {
+  padding: 22px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 8px;
+  background: #edf1eb;
+}
+
+.segmented button,
+.ghost-button,
+.primary-button,
+.secondary-button,
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+.segmented button {
+  background: transparent;
+  color: #53605a;
+}
+
+.segmented button.active {
+  background: #ffffff;
+  color: #18201f;
+  box-shadow: 0 4px 12px rgba(41, 54, 49, 0.1);
+}
+
+form {
+  display: grid;
+  gap: 16px;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  color: #3f4945;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #cbd3cc;
+  border-radius: 8px;
+  padding: 0 12px;
+  color: #18201f;
+  background: #fbfcfb;
+  outline: none;
+}
+
+input:focus {
+  border-color: #2f766b;
+  box-shadow: 0 0 0 3px rgba(47, 118, 107, 0.15);
+}
+
+.primary-button {
+  background: #2f766b;
+  color: #ffffff;
+}
+
+.secondary-button,
+.ghost-button {
+  border-color: #cbd3cc;
+  background: #ffffff;
+  color: #21302c;
+}
+
+.danger-button {
+  border-color: #efc6ba;
+  background: #fff5f1;
+  color: #a33e25;
+}
+
+.workspace {
+  padding: 30px;
+}
+
+.workspace-header,
+.panel-title,
+.patch-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.workspace-header {
+  margin-bottom: 22px;
+}
+
+.workspace-header h1 {
+  font-size: clamp(34px, 4vw, 54px);
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
+  grid-template-areas:
+    "import patches"
+    "repos patches"
+    "profile patches";
+  gap: 18px;
+}
+
+.import-panel {
+  grid-area: import;
+}
+
+.repositories-panel {
+  grid-area: repos;
+}
+
+.patches-panel {
+  grid-area: patches;
+}
+
+.profile-panel {
+  grid-area: profile;
+  display: grid;
+  gap: 22px;
+}
+
+h2,
+h3 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+.panel-title {
+  margin-bottom: 18px;
+}
+
+.panel-title span {
+  display: grid;
+  min-width: 34px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  background: #edf1eb;
+  color: #2f4c46;
+  font-weight: 800;
+}
+
+.repo-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #d9ded6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #26342f;
+  text-align: left;
+}
+
+.repo-row.active {
+  border-color: #2f766b;
+  background: #f0faf7;
+}
+
+.repo-row span {
+  min-width: 0;
+}
+
+.repo-row strong,
+.repo-row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-row small {
+  margin-top: 4px;
+  color: #66706b;
+}
+
+.patch-row {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid #e3e7e1;
+}
+
+.patch-row:first-of-type {
+  border-top: 0;
+}
+
+.patch-row code {
+  max-width: 100%;
+  overflow: hidden;
+  color: #7d3e21;
+  text-overflow: ellipsis;
+}
+
+.patch-row h3 {
+  font-size: 18px;
+}
+
+.patch-row p {
+  margin: 0;
+}
+
+.patch-meta {
+  color: #66706b;
+  font-size: 13px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.notice.success {
+  border: 1px solid #b9d9ca;
+  background: #eef9f3;
+  color: #235646;
+}
+
+.notice.error {
+  border: 1px solid #efc6ba;
+  background: #fff5f1;
+  color: #a33e25;
+}
+
+.muted-row {
+  padding: 16px 0;
+}
+
+.lookup-result {
+  padding: 12px;
+  border-radius: 8px;
+  background: #f0faf7;
+  color: #235646;
+  font-weight: 800;
+}
+
+.center-state {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 100vh;
+  color: #2f766b;
+  font-weight: 800;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 980px) {
+  .app-shell,
+  .auth-panel,
+  .content-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    border-right: 0;
+    border-bottom: 1px solid #d9ded6;
+  }
+
+  .auth-panel {
+    align-items: start;
+    gap: 20px;
+    padding: 24px 20px 36px;
+  }
+
+  .auth-copy p {
+    margin-bottom: 0;
+  }
+
+  .content-grid {
+    grid-template-areas:
+      "import"
+      "repos"
+      "patches"
+      "profile";
+  }
+}
+
+@media (max-width: 640px) {
+  .sidebar,
+  .workspace-header,
+  .patch-meta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .workspace {
+    padding: 18px;
+  }
+
+  .auth-copy h1,
+  .workspace-header h1 {
+    font-size: 32px;
+    line-height: 1.05;
+  }
+
+  .auth-card,
+  .import-panel,
+  .repositories-panel,
+  .patches-panel,
+  .profile-panel {
+    padding: 18px;
+  }
+}
