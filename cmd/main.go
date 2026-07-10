@@ -1,14 +1,6 @@
 package main
 
 import (
-	"codeshare/internal/app/auth"
-	app_logger "codeshare/internal/app/logger"
-	"codeshare/internal/app/storage/postgres"
-	app_http_middleware "codeshare/internal/app/transport/http/middleware"
-	app_http_server "codeshare/internal/app/transport/http/server"
-	users_repository_postgres "codeshare/internal/features/users/repository/postgres"
-	users_service "codeshare/internal/features/users/service"
-	users_transport_http "codeshare/internal/features/users/transport/http"
 	"context"
 	"fmt"
 	"os"
@@ -16,6 +8,20 @@ import (
 	"syscall"
 
 	"github.com/joho/godotenv"
+
+	"codeshare/internal/app/auth"
+	app_logger "codeshare/internal/app/logger"
+	"codeshare/internal/app/storage/postgres"
+	app_http_middleware "codeshare/internal/app/transport/http/middleware"
+	app_http_server "codeshare/internal/app/transport/http/server"
+
+	repositories_infra_pijul "codeshare/internal/features/repos/infrastructure/pijul"
+	repositories_service "codeshare/internal/features/repos/service"
+	repositories_transport "codeshare/internal/features/repos/transport"
+
+	users_repository_postgres "codeshare/internal/features/users/repository/postgres"
+	users_service "codeshare/internal/features/users/service"
+	users_transport_http "codeshare/internal/features/users/transport/http"
 )
 
 func main() {
@@ -47,14 +53,34 @@ func main() {
 	}
 	defer db.Close()
 
-	repo := users_repository_postgres.NewUsersRepository(db)
-	service := users_service.NewUsersService(repo)
-	tokenManager := auth.NewTokenManager(auth.NewConfigMust())
-	handler := users_transport_http.NewUsersHTTPHandler(service, tokenManager)
-	usersRoutes := handler.Routes()
+	usersRepo := users_repository_postgres.NewUsersRepository(db)
 
-	apiVersionRouter := app_http_server.NewAPIVersionRouter(app_http_server.ApiVersion1)
-	apiVersionRouter.RegisterRouter(usersRoutes...)
+	usersService := users_service.NewUsersService(usersRepo)
+
+	tokenManager := auth.NewTokenManager(auth.NewConfigMust())
+
+	usersHandler := users_transport_http.NewUsersHTTPHandler(
+		usersService,
+		tokenManager,
+	)
+
+	repositoriesCloner := repositories_infra_pijul.NewCloner("./repositories")
+
+	repositoriesService := repositories_service.NewService(
+		repositoriesCloner,
+	)
+
+	repositoriesHandler := repositories_transport.NewRepositoriesHTTPHandler(
+		logger,
+		repositoriesService,
+	)
+
+	apiVersionRouter := app_http_server.NewAPIVersionRouter(
+		app_http_server.ApiVersion1,
+	)
+
+	apiVersionRouter.RegisterRouter(usersHandler.Routes()...)
+	apiVersionRouter.RegisterRouter(repositoriesHandler.Routes()...)
 
 	httpServer := app_http_server.NewHTTPServer(
 		app_http_server.NewConfigMust(),
@@ -67,8 +93,7 @@ func main() {
 
 	httpServer.RegisterAPIRouter(apiVersionRouter)
 
-	err = httpServer.Run(ctx)
-	if err != nil {
+	if err := httpServer.Run(ctx); err != nil {
 		logger.WithError(err).Error("Http server run error")
 	}
 }

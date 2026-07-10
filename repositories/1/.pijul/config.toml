@@ -1,0 +1,4 @@
+default_remote = "https://nest.pijul.com/roiten/codeshare-mvp0"
+
+[hooks]
+record = []
