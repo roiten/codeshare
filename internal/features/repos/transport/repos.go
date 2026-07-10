@@ -168,7 +168,8 @@ func (h *RepositoriesHTTPHandler) GetPatches(
 }
 
 type GetRepositoriesResponse struct {
-	ID int `json:"id"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 func (h *RepositoriesHTTPHandler) GetRepositories(
@@ -183,7 +184,8 @@ func (h *RepositoriesHTTPHandler) GetRepositories(
 
 	response.JSONResponse(
 		GetRepositoriesResponse{
-			ID: 1,
+			ID:   1,
+			Name: "codeshare-mvp0",
 		},
 		http.StatusOK,
 	)
