@@ -9,7 +9,7 @@ func (r *UsersRepository) DeleteUser(
 
 	_, err := r.db.ExecContext(
 		ctx,
-		`DELETE FROM users WHERE id = $1`,
+		`DELETE FROM "user" WHERE id = $1`,
 		id,
 	)
 

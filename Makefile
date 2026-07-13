@@ -18,7 +18,7 @@ lint-install:
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
 migrate-up:
-	migrate.exe -path ./migrations -database "$(DB_URL)" up
+	migrate -path ./migrations -database "$(DB_URL)" up
 
 migrate-down:
-	migrate.exe -path ./migrations -database "$(DB_URL)" down 1
+	migrate -path ./migrations -database "$(DB_URL)" down 1

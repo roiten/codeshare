@@ -1,2 +1,1 @@
-DROP TABLE IF EXISTS review_requests;
-DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS user;

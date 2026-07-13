@@ -1,0 +1,10 @@
+[book]
+authors = ["Pierre-Étienne Meunier"]
+language = "en"
+multilingual = false
+src = "src"
+title = "The Pijul manual"
+[preprocessor.katex]
+[output.html]
+curly-quotes = true
+additional-css = ["src/custom.css"]

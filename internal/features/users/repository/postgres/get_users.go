@@ -18,7 +18,7 @@ func (r *UsersRepository) GetUserByID(
 		id,
 		email,
 		password_hash
-	FROM users
+	FROM "user"
 	WHERE id = $1;
 	`
 
@@ -55,7 +55,7 @@ func (r *UsersRepository) GetUserByEmail(
 		id,
 		email,
 		password_hash
-	FROM users
+	FROM "user"
 	WHERE email = $1;
 	`
 

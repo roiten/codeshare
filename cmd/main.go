@@ -15,9 +15,15 @@ import (
 	app_http_middleware "codeshare/internal/app/transport/http/middleware"
 	app_http_server "codeshare/internal/app/transport/http/server"
 
-	repositories_infra_pijul "codeshare/internal/features/repos/infrastructure/pijul"
-	repositories_service "codeshare/internal/features/repos/service"
-	repositories_transport "codeshare/internal/features/repos/transport"
+	patches_infra_pijul "codeshare/internal/features/patches/infrastructure"
+	patches_repository "codeshare/internal/features/patches/repository"
+	patches_service "codeshare/internal/features/patches/service"
+	patches_transport "codeshare/internal/features/patches/transport"
+
+	projects_infra_pijul "codeshare/internal/features/projects/infrastructure/pijul"
+	projects_repository "codeshare/internal/features/projects/repository"
+	projects_service "codeshare/internal/features/projects/service"
+	projects_transport "codeshare/internal/features/projects/transport"
 
 	users_repository_postgres "codeshare/internal/features/users/repository/postgres"
 	users_service "codeshare/internal/features/users/service"
@@ -64,15 +70,36 @@ func main() {
 		tokenManager,
 	)
 
-	repositoriesCloner := repositories_infra_pijul.NewCloner("./repositories")
+	projectsCloner := projects_infra_pijul.NewCloner("./repositories")
 
-	repositoriesService := repositories_service.NewService(
-		repositoriesCloner,
+	projectsRepo := projects_repository.NewProjectsRepository(db)
+
+	projectsStorage := projects_service.NewRepositoryStorage(
+		projectsCloner,
+		projectsRepo,
 	)
 
-	repositoriesHandler := repositories_transport.NewRepositoriesHTTPHandler(
+	projectsService := projects_service.NewService(
+		projectsStorage,
+	)
+
+	projectsHandler := projects_transport.NewRepositoriesHTTPHandler(
 		logger,
-		repositoriesService,
+		projectsService,
+	)
+
+	patchesRepo := patches_repository.NewProjectsRepository(db)
+
+	patchesPijul := patches_infra_pijul.NewPijul("./repositories")
+
+	patchesService := patches_service.NewService(
+		patchesRepo,
+		patchesPijul,
+	)
+
+	patchesHandler := patches_transport.NewPatchesHTTPHandler(
+		logger,
+		patchesService,
 	)
 
 	apiVersionRouter := app_http_server.NewAPIVersionRouter(
@@ -80,7 +107,8 @@ func main() {
 	)
 
 	apiVersionRouter.RegisterRouter(usersHandler.Routes()...)
-	apiVersionRouter.RegisterRouter(repositoriesHandler.Routes()...)
+	apiVersionRouter.RegisterRouter(projectsHandler.Routes()...)
+	apiVersionRouter.RegisterRouter(patchesHandler.Routes()...)
 
 	httpServer := app_http_server.NewHTTPServer(
 		app_http_server.NewConfigMust(),
@@ -94,6 +122,6 @@ func main() {
 	httpServer.RegisterAPIRouter(apiVersionRouter)
 
 	if err := httpServer.Run(ctx); err != nil {
-		logger.WithError(err).Error("Http server run error")
+		logger.WithError(err).Error("http server run error")
 	}
 }

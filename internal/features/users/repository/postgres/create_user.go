@@ -17,7 +17,7 @@ func (r *UsersRepository) CreateUser(
 ) (domain.User, error) {
 
 	query := `
-	INSERT INTO users (
+	INSERT INTO "user" (
 		email,
 		password_hash
 	)

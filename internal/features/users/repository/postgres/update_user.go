@@ -12,7 +12,7 @@ func (r *UsersRepository) UpdatePassword(
 ) error {
 
 	query := `
-	UPDATE users
+	UPDATE user
 	SET password_hash = $1
 	WHERE id = $2;
 	`
@@ -34,7 +34,7 @@ func (r *UsersRepository) UpdateEmail(
 ) (domain.User, error) {
 
 	query := `
-	UPDATE users
+	UPDATE "user"
 	SET email = $1
 	WHERE id = $2;
 	`
