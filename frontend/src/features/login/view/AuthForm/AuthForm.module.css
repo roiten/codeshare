@@ -1,0 +1,56 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 520px;
+}
+.label {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+}
+.label input {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  padding: 6px 8px;
+  color: var(--color-text);
+  background: transparent;
+  outline: none;
+}
+.label input:focus {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.submit {
+  justify-self: start;
+  padding: var(--space-1) 0;
+  border: 0;
+  color: var(--color-accent);
+  background: transparent;
+}
+.submit::before {
+  content: "[";
+}
+.submit::after {
+  content: "]";
+}
+.submit:disabled {
+  cursor: wait;
+  color: var(--color-muted);
+}
+.error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-meta);
+  white-space: pre-wrap;
+}
+@media (max-width: 500px) {
+  .label {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}

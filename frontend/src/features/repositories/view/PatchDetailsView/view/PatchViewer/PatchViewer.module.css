@@ -1,0 +1,195 @@
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  min-height: 0;
+  margin-top: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.fileTabs {
+  min-width: 0;
+  border-right: 1px solid var(--color-border);
+}
+
+.fileTabs button {
+  display: block;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  border: 0;
+  border-left: 2px solid transparent;
+  color: var(--color-muted);
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-meta);
+}
+
+.fileTabs button:hover {
+  color: var(--color-text);
+  background: var(--color-hover);
+}
+
+.fileTabs .activeFile {
+  border-left-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-background);
+}
+
+.filePanel {
+  min-width: 0;
+  background: var(--color-background);
+}
+
+.fileHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-meta);
+}
+
+.fileHeader span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileHeader small {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  font-size: var(--font-meta);
+}
+
+.fileActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fileActions button {
+  padding: 0;
+  border: 0;
+  color: var(--color-accent);
+  background: transparent;
+  font-size: var(--font-meta);
+}
+
+.fileActions button::before {
+  content: "[";
+}
+
+.fileActions button::after {
+  content: "]";
+}
+
+.fileActions button:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.editorShell {
+  min-height: 420px;
+}
+
+.codeSegment {
+  min-width: 0;
+}
+
+.codeMirror {
+  min-width: 0;
+}
+
+.addedLine {
+  background: color-mix(in srgb, #4f9f68 18%, transparent);
+}
+
+.deletedLine {
+  background: color-mix(in srgb, #be5149 16%, transparent);
+}
+
+.commentForm {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block: 1px solid var(--color-border);
+  border-inline: 0;
+  background: var(--color-surface);
+  font-size: var(--font-meta);
+}
+
+.commentForm textarea {
+  min-height: 72px;
+  resize: vertical;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.commentForm button {
+  margin-right: var(--space-3);
+  padding: 0;
+  border: 0;
+  color: var(--color-accent);
+  background: transparent;
+  font-size: var(--font-meta);
+}
+
+.inlineComment {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-meta);
+}
+
+.inlineComment p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.empty,
+.error {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--font-meta);
+}
+
+.error {
+  color: var(--color-error);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .viewer {
+    grid-template-columns: 1fr;
+  }
+
+  .fileTabs {
+    display: flex;
+    overflow: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .fileTabs button {
+    width: auto;
+    max-width: 220px;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .fileTabs .activeFile {
+    border-bottom-color: var(--color-primary);
+  }
+}

@@ -1,4 +1,5 @@
 export { repositoriesApi } from "./api/repositoriesApi";
-export { RepositoryImportForm } from "./components/RepositoryImportForm";
-export { RepositoryList } from "./components/RepositoryList";
-export type { Patch, Repository } from "./types";
+export { RepositoriesPage } from "./RepositoriesPage";
+export { RepositoryImportForm } from "./view/RepositoryImportForm/RepositoryImportForm";
+export { RepositoryList } from "./view/RepositoryList/RepositoryList";
+export type { Patch, PatchDetails, Repository } from "./types";
