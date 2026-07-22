@@ -86,8 +86,7 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
     }
 
     return pieces;
-  }, [activeCommentRange, fileComments, insertionIndexes]);
-
+  }, [activeCommentRange, displayLines, fileComments, insertionIndexes]);
 
   useEffect(() => {
     setSelectedFile(changedFiles[0].path ?? "");
@@ -100,6 +99,10 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
   useEffect(() => {
     if (!repositoryId) {
       console.warn("Skipping file load: repositoryId is", repositoryId);
+      return;
+    }
+
+    if (selectedFile.trim() == '') {
       return;
     }
 

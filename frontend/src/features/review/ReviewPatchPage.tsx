@@ -118,7 +118,7 @@ function ReviewPatchPage({ reviewId: reviewIdProp }: ReviewPatchPageProps) {
   }
 
   return (
-    <main className={styles.page}>
+    <main className={styles.reviewPage}>
       <RepositoryContent
         repository={repository}
         patchList={patchList}

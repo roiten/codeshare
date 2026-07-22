@@ -45,3 +45,8 @@
   color: var(--color-accent);
   text-decoration: underline;
 }
+
+.reviewPage {
+  display: block;
+  min-height: calc(100vh - 85px);
+}
