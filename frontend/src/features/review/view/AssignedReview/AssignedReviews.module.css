@@ -89,10 +89,14 @@
 }
 
 .reviewTitle {
+  border: 0;
+  background: transparent;
+  padding: 0;
   font-size: 15px;
   font-weight: 600;
   color: var(--text, #1f2328);
   text-decoration: none;
+  text-align: left;
 }
 
 .reviewTitle:hover {

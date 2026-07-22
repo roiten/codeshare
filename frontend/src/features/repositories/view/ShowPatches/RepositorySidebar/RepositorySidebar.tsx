@@ -11,7 +11,6 @@ type RepositorySidebarProps = {
   onToggleImport: () => void;
   onImport: (url: string) => Promise<void>;
   error?: string;
-  onLogout: () => void;
 }
 
 function RepositorySidebar({
@@ -22,15 +21,11 @@ function RepositorySidebar({
   onToggleImport,
   onImport,
   error,
-  onLogout,
 }: RepositorySidebarProps) {
   return (
     <aside className={styles.sidebar}>
       <header className={styles.sidebarHeader}>
         <h1>Repositories</h1>
-        <button className={styles.logout} onClick={onLogout}>
-          Log out
-        </button>
         <button
           aria-label="Import repository"
           className={styles.addButton}

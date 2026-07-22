@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { reviewsApi } from "../../api/reviewApi";
 import { components } from "../../../../../api/schema";
 import { ReviewItem } from "./view/ReviewItem";
@@ -45,11 +46,12 @@ function useAssignedReviews(reviewerId: number | null) {
 }
 
 type AssignedReviewProps = {
-  setReview: (reviewId: number) => void;
+  setReview?: (reviewId: number) => void;
 }
 
 function AssignedReview({setReview}: AssignedReviewProps) {
   const [reviewerId, setReviewerId] = useState<number | null>(null)
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -58,6 +60,15 @@ function AssignedReview({setReview}: AssignedReviewProps) {
     }
     fetchUser()
   }, [])
+
+  function openReview(reviewId: number) {
+    if (setReview) {
+      setReview(reviewId);
+      return;
+    }
+
+    navigate(`/reviews/assigned/${reviewId}`);
+  }
 
   const { reviews, isLoading, error } = useAssignedReviews(reviewerId);
   const [activeFilter, setActiveFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('all');
@@ -113,7 +124,7 @@ function AssignedReview({setReview}: AssignedReviewProps) {
               key={review.id} 
               review={review} 
               patches={review.id ? (patchesMap[review.id] || []) : []}
-              setReview={setReview} 
+              setReview={openReview} 
             />
           ))
         ) : (

@@ -32,6 +32,7 @@ function ReviewRequest({repository}: ReviewRequestProps) {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [patchesLoading, setPatchesLoading] = useState<boolean>(false);
   const [patchSearchQuery, setPatchSearchQuery] = useState<string>("");
+  const [isCreating, setIsCreating] = useState(false);
   
   const debounceTimerRef = useRef<number | null>(null);
 
@@ -155,9 +156,22 @@ function ReviewRequest({repository}: ReviewRequestProps) {
     );
   }, [availablePatches, patchSearchQuery]);
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    const selectedUser = possibleAssignee?.find(u => u.email === assignee)
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    try {
+      setIsCreating(true);
+      const review = await handleCreateReview();
+
+      if (review?.id) {
+        await handleAddPatch(review.id);
+        navigate("/reviews/my");
+      }
+    } catch (error) {
+      console.error("Failed to create review:", error);
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   const handleSelectAll = useCallback(() => {
@@ -345,8 +359,9 @@ function ReviewRequest({repository}: ReviewRequestProps) {
         </div>
 
         <button
-          type="submit"
+          type="button"
           className={styles.submitButton}
+          disabled={isCreating || !text.trim() || !assignee || !repository}
           onClick={async () => {
             try {
               const review = await handleCreateReview();
@@ -354,7 +369,7 @@ function ReviewRequest({repository}: ReviewRequestProps) {
                             
               if (review) {
                 await handleAddPatch(review.id!);
-                navigate("/repositories");
+                navigate("/reviews/my");
               }
             } catch (error) {
               console.error('Ошибка:', error);

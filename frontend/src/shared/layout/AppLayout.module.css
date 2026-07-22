@@ -1,0 +1,96 @@
+.shell {
+  min-height: 100vh;
+  background: var(--color-background);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 64px;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.brand {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+}
+
+.nav a,
+.menu > button,
+.logout {
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  padding: var(--space-2);
+  text-decoration: none;
+}
+
+.nav a:hover,
+.menu > button:hover,
+.logout:hover {
+  color: var(--color-primary);
+}
+
+.menu {
+  position: relative;
+}
+
+.menuContent {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: none;
+  min-width: 180px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  z-index: 20;
+}
+
+.menu:hover .menuContent,
+.menu:focus-within .menuContent {
+  display: grid;
+}
+
+.menuContent a {
+  border-radius: 4px;
+}
+
+.menuContent a:hover {
+  background: var(--color-hover);
+}
+
+.logout {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .nav {
+    flex-wrap: wrap;
+  }
+
+  .logout {
+    margin-left: 0;
+  }
+}

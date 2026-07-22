@@ -1,4 +1,30 @@
 import { apiClient, unwrapApiResponse } from "../../../shared/api/httpClient";
+import { tokenStorage } from "../../../shared/utils/tokenStorage";
+
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
+
+async function requestRepositoryFile(repositoryId: number, file: string) {
+  const normalizedFile = file.replaceAll("\\", "/");
+  const headers = new Headers({ Accept: "application/json" });
+  const token = tokenStorage.get();
+
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/file/${encodeURIComponent(normalizedFile)}/repository/${repositoryId}`,
+    { headers },
+  );
+
+  const payload = await response.json().catch(() => undefined);
+
+  return unwrapApiResponse<string>({
+    data: response.ok ? payload : undefined,
+    error: response.ok ? undefined : payload,
+    response,
+  });
+}
 
 export const repositoriesApi = {
   async getAll() {
@@ -24,10 +50,6 @@ export const repositoriesApi = {
     );
   },
   async getFile(repositoryId: number, file: string) {
-    return unwrapApiResponse(
-      await apiClient.GET("/file/{file}/repository/{repositoryId}", {
-        params: { path: { file, repositoryId } },
-      }),
-    );
+    return requestRepositoryFile(repositoryId, file);
   },
 };

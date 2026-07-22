@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { type Patch } from "../types";
 import { repositoriesApi } from "../api/repositoriesApi";
+import { appStoreActions, useAppStore } from "../../../shared/store/appStore";
 
 function usePatches(repositoryId: number | null) {
   const [patches, setPatches] = useState<Patch[] | null>(null);
-  const [selectedHash, setSelectedHash] = useState("");
   const [error, setError] = useState("");
+  const selectedHash = useAppStore((state) => state.selectedPatchHash);
 
   useEffect(() => {
     setPatches(null);
-    setSelectedHash("");
+    appStoreActions.selectPatch("");
     if (!repositoryId) return;
 
     let cancelled = false;
@@ -19,7 +20,7 @@ function usePatches(repositoryId: number | null) {
       .then((data) => {
         if (cancelled) return;
         setPatches(data);
-        setSelectedHash(data[0].hash);
+        appStoreActions.selectPatch(data[0]?.hash ?? "");
       })
       .catch((reason) => {
         if (!cancelled)
@@ -33,7 +34,12 @@ function usePatches(repositoryId: number | null) {
     };
   }, [repositoryId]);
 
-  return { patches, selectedHash, setSelectedHash, error };
+  return {
+    patches,
+    selectedHash,
+    setSelectedHash: appStoreActions.selectPatch,
+    error,
+  };
 }
 
 export { usePatches };

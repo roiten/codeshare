@@ -45,11 +45,7 @@ export const reviewsApi = {
 
   async getCurrentUserWithAuth(): Promise<User> {
     return unwrapApiResponse(
-      await apiClient.GET('/user/me', {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('accessToken')}`,
-        },
-      })
+      await apiClient.GET('/user/me')
     );
   },
 };

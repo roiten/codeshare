@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { tokenStorage } from "../../shared/utils/tokenStorage";
+import { useNavigate, useParams } from "react-router-dom";
 import { useRepositories } from "./hooks/useRepositories";
 import { usePatches } from "./hooks/usePatches";
 import { usePatchDetails } from "./hooks/usePatchDetails";
@@ -9,14 +8,19 @@ import { RepositoryContent } from "./view/ShowPatches/RepositoryContent/Reposito
 import styles from "./RepositoriesPage.module.css";
 import type { Repository } from "./types";
 import { ReviewRequest } from "./view/ReviewRequest/ReviewRequest";
+import { appStoreActions, useAppStore } from "../../shared/store/appStore";
 
 type PageMode = "patches" | "review-request" | "no-choose";
 
-function RepositoriesPage() {
-  const [selected, setSelected] = useState<Repository | null>(null);
-  const [selectedMode, setSelectedMode] = useState<PageMode>("no-choose");
+type RepositoriesPageProps = {
+  mode?: PageMode;
+};
+
+function RepositoriesPage({ mode = "no-choose" }: RepositoriesPageProps) {
+  const selected = useAppStore((state) => state.selectedRepository);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const navigate = useNavigate();
+  const { repositoryId } = useParams();
 
   const repos = useRepositories();
   const patchList = usePatches(selected?.id ?? null);
@@ -26,18 +30,30 @@ function RepositoriesPage() {
     repos.loadRepositories();
   }, []);
 
-  function handleLogout() {
-    tokenStorage.clear();
-    navigate("/login", { replace: true });
-  }
+  useEffect(() => {
+    if (!repositoryId || repos.repositories.length === 0) return;
+
+    const routeRepository = repos.repositories.find(
+      (repository) => repository.id === Number(repositoryId),
+    );
+
+    if (routeRepository && routeRepository.id !== selected?.id) {
+      appStoreActions.selectRepository(routeRepository);
+    }
+  }, [repositoryId, repos.repositories, selected?.id]);
 
   async function handleImport(url: string) {
     await repos.importRepository(url);
     setIsImportOpen(false);
   }
 
+  function handleSelect(repository: Repository) {
+    appStoreActions.selectRepository(repository);
+    navigate("/repositories");
+  }
+
   function handleGoBack() {
-    setSelectedMode("no-choose");
+    navigate("/repositories");
   }
 
   return (
@@ -45,16 +61,15 @@ function RepositoriesPage() {
       <RepositorySidebar
         repositories={repos.repositories}
         selectedId={selected?.id ?? null}
-        onSelect={setSelected}
+        onSelect={handleSelect}
         isImportOpen={isImportOpen}
         onToggleImport={() => setIsImportOpen((prev) => !prev)}
         onImport={handleImport}
         error={repos.error}
-        onLogout={handleLogout}
       />
       {selected && (
         <>
-          {selectedMode !== "no-choose" && (
+          {mode !== "no-choose" && (
             <button 
               className={styles.backButton} 
               onClick={handleGoBack}
@@ -64,25 +79,25 @@ function RepositoriesPage() {
             </button>
           )}
 
-          {selectedMode === "no-choose" && (
+          {mode === "no-choose" && (
             <div className={styles.pageOptions}>
               <span 
                 className={styles.option} 
-                onClick={() => setSelectedMode("review-request")}
+                onClick={() => navigate(`/repositories/${selected.id}/review-request`)}
               >
                 [create review request]
               </span>
 
               <span 
                 className={styles.option} 
-                onClick={() => setSelectedMode("patches")}
+                onClick={() => navigate(`/repositories/${selected.id}/patches`)}
               >
                 [view patches]
               </span>
             </div>
           )}
 
-          {selectedMode === "patches" && (
+          {mode === "patches" && (
             <RepositoryContent
               repository={selected}
               patchList={patchList}
@@ -90,7 +105,7 @@ function RepositoriesPage() {
             />
           )}
 
-          {selectedMode === "review-request" && <ReviewRequest repository={selected} />}
+          {mode === "review-request" && <ReviewRequest repository={selected} />}
         </>
       )}
     </main>

@@ -1,104 +1,127 @@
-import { useEffect, useState } from "react";
-import { useNavigate }from "react-router-dom";
-import { tokenStorage } from "../../shared/utils/tokenStorage";
-import { usePatchDetails } from "./hooks/usePatchDetails";
-import { RepositoryContent } from "./view/ShowPatches/RepositoryContent/RepositoryContent";
-import styles from "./RepositoriesPage.module.css";
-import { type ReviewPatch, type Repository, type Patch } from "./types";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
+import { appStoreActions, useAppStore } from "../../shared/store/appStore";
+import { repositoriesApi } from "../repositories/api/repositoriesApi";
+import { usePatchDetails } from "../repositories/hooks/usePatchDetails";
+import { RepositoryContent } from "../repositories/view/ShowPatches/RepositoryContent/RepositoryContent";
+import styles from "../repositories/RepositoriesPage.module.css";
+import { type Patch, type Repository, type ReviewPatch } from "./types";
 import { reviewsApi } from "./api/reviewApi";
-import { repositoriesApi } from "./api/repositoriesApi";
 
 type ReviewPatchPageProps = {
-  reviewId: number
-}
+  reviewId?: number;
+};
 
-function ReviewPatchPage({reviewId}: ReviewPatchPageProps) {
-  const [selected, setSelected] = useState<Repository | null>(null);
-  const navigate = useNavigate();
-  const [patchList, setPatchList] = useState<Patch[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedHash, setSelectedHash] = useState<string>('');
-
-  useEffect(() => {
-    setSelected({
-      id: 1,
-      url: "https://nest.pijul.com/pijul/manual",
-      cache_name: "pijul/manual"
-    })
-  }, [])
+function ReviewPatchPage({ reviewId: reviewIdProp }: ReviewPatchPageProps) {
+  const params = useParams();
+  const reviewId = reviewIdProp ?? Number(params.reviewId);
+  const selectedHash = useAppStore((state) => state.selectedPatchHash);
+  const [repository, setRepository] = useState<Repository | null>(null);
+  const [patches, setPatches] = useState<Patch[] | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const fetchPatches = async () => {
-      if (!selected) return;
-      
-      setLoading(true);
-      try {
-        const reviewPatches: ReviewPatch[] = await reviewsApi.getPatchesByReviewId(reviewId);
-        
-        const validReviewPatches = reviewPatches.filter(
-          (patch): patch is ReviewPatch & { patchHash: string } => 
-            patch.patchHash !== undefined && patch.patchHash !== null
-        );
+    let cancelled = false;
 
-        if (validReviewPatches.length === 0) {
-          setPatchList([]);
-          return;
-        }
-
-        const allRepoPatches: Patch[] = await repositoriesApi.getPatches(selected.id);
-        
-        const patchesMap = new Map(
-          allRepoPatches.map(patch => [patch.hash, patch])
-        );
-
-        const filteredPatches = validReviewPatches
-          .map(reviewPatch => patchesMap.get(reviewPatch.patchHash))
-          .filter((patch): patch is Patch => patch !== undefined);
-
-        setPatchList(filteredPatches);
-        
-        if (filteredPatches.length > 0) {
-          setSelectedHash(filteredPatches[0].hash);
-        }
-      } catch (error) {
-        console.error('Failed to fetch patches:', error);
-      } finally {
-        setLoading(false);
+    async function loadReviewPatches() {
+      if (!reviewId || Number.isNaN(reviewId)) {
+        setError("Invalid review id");
+        setPatches([]);
+        return;
       }
+
+      setError("");
+      setRepository(null);
+      setPatches(null);
+      appStoreActions.selectPatch("");
+
+      try {
+        const review = await reviewsApi.getById(reviewId);
+        const repositoryId = review.repositoryId;
+
+        if (!repositoryId) {
+          throw new Error("Review does not include repository id");
+        }
+
+        const [repositories, reviewPatches, repositoryPatches] =
+          await Promise.all([
+            repositoriesApi.getAll(),
+            reviewsApi.getPatchesByReviewId(reviewId),
+            repositoriesApi.getPatches(repositoryId),
+          ]);
+
+        if (cancelled) return;
+
+        const currentRepository =
+          repositories.find((item) => item.id === repositoryId) ?? {
+            id: repositoryId,
+            url: "",
+            cache_name: `repository-${repositoryId}`,
+          };
+
+        const repositoryPatchMap = new Map(
+          repositoryPatches.map((patch) => [patch.hash, patch]),
+        );
+
+        const patchList = (reviewPatches as ReviewPatch[])
+          .map((reviewPatch) => reviewPatch.patchHash)
+          .filter((hash): hash is string => Boolean(hash))
+          .map(
+            (hash) =>
+              repositoryPatchMap.get(hash) ?? {
+                hash,
+                authors: [],
+                message: hash,
+              },
+          );
+
+        setRepository(currentRepository);
+        setPatches(patchList);
+        appStoreActions.selectPatch(patchList[0]?.hash ?? "");
+      } catch (reason) {
+        if (!cancelled) {
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "Could not load review patches",
+          );
+          setPatches([]);
+        }
+      }
+    }
+
+    loadReviewPatches();
+
+    return () => {
+      cancelled = true;
     };
+  }, [reviewId]);
 
-    fetchPatches();
-  }, [reviewId, selected]);
+  const details = usePatchDetails(repository?.id ?? null, selectedHash);
 
-  const details = usePatchDetails(
-    selected?.id ?? null,
-    selectedHash
+  const patchList = useMemo(
+    () => ({
+      patches,
+      selectedHash,
+      setSelectedHash: appStoreActions.selectPatch,
+      error,
+    }),
+    [error, patches, selectedHash],
   );
 
-  if (loading) {
-    return <main className={styles.page}>Loading patches...</main>;
+  if (error && patches?.length === 0) {
+    return <main className={styles.page}>{error}</main>;
   }
 
-  if (!selected) {
-    return <main className={styles.page}>Select a repository</main>;
+  if (!repository) {
+    return <main className={styles.page}>Loading review...</main>;
   }
-
-  if (patchList.length === 0) {
-    return <main className={styles.page}>No patches found</main>;
-  }
-
-  const patchListData = {
-    patches: patchList,
-    selectedHash: selectedHash,
-    setSelectedHash: setSelectedHash,
-    error: details.error
-  };
 
   return (
     <main className={styles.page}>
       <RepositoryContent
-        repository={selected}
-        patchList={patchListData}
+        repository={repository}
+        patchList={patchList}
         details={details}
       />
     </main>
