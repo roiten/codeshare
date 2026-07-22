@@ -20,7 +20,7 @@ type UsersService interface {
 	Login(ctx context.Context, email, password string) (domain.User, error)
 
 	GetUserByID(ctx context.Context, userId int) (domain.User, error)
-	GetUserByEmail(ctx context.Context, email string) (domain.User, error)
+	GetUsersByEmail(ctx context.Context, email string) ([]domain.User, error)
 
 	UpdateEmail(ctx context.Context, req domain.UpdateEmail) (domain.User, error)
 	ChangePassword(ctx context.Context, req domain.ChangePassword) error
@@ -66,7 +66,7 @@ func (h *UsersHTTPHandler) Routes() []app_http_server.Route {
 		{
 			Method:  http.MethodGet,
 			Path:    "/user/email/{email}",
-			Handler: h.GetUserByEmail,
+			Handler: h.GetUsersByEmail,
 		},
 		{
 			Method:  http.MethodDelete,

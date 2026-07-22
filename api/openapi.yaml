@@ -1,0 +1,1032 @@
+openapi: 3.0.0
+
+info:
+  title: CodeShare API
+  version: 1.0.0
+  description: CodeShare backend API
+
+servers:
+  - url: http://localhost:5050/api/v1
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register user
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User successfully registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Login
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /user/me:
+    get:
+      tags:
+        - Users
+      summary: Get current user
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /user/email:
+    patch:
+      tags:
+        - Users
+      summary: Update email
+      operationId: updateEmail
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmailRequest"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /user/email/{email}:
+    get:
+      tags:
+        - Users
+      summary: Get users by email
+      operationId: getUsersByEmail
+      parameters:
+        - name: email
+          in: path
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /user/password:
+    patch:
+      tags:
+        - Users
+      summary: Change password
+      operationId: changePassword
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: Password successfully changed
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /user:
+    delete:
+      tags:
+        - Users
+      summary: Delete current user
+      operationId: deleteUser
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /repositories:
+    post:
+      tags:
+        - Repositories
+      summary: Import repository
+      operationId: createRepository
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRepositoryRequest"
+      responses:
+        "201":
+          description: Repository imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repository"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Repository already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      tags:
+        - Repositories
+      summary: Get repositories by owner
+      operationId: getRepositories
+      parameters:
+        - name: owner
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Repository list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Repository"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /repositories/all:
+    get:
+      tags:
+        - Repositories
+      summary: Get all repositories
+      operationId: getAllRepositories
+      responses:
+        "200":
+          description: Repository list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Repository"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /repository/patches/{repositoryId}:
+    get:
+      tags:
+        - Patches
+      summary: Get repository patches
+      operationId: getRepositoryPatches
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Patch list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Patch"
+        "400":
+          description: Invalid repository id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Repository not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /repository/patches/{repositoryId}/{patchHash}:
+    get:
+      tags:
+        - Patches
+      summary: Get patch details
+      operationId: getPatch
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: patchHash
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Patch details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatchDetails"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Repository or patch not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /review:
+    post:
+      tags:
+        - Reviews
+      summary: Create a new review request
+      description: Создает новый запрос на ревью кода
+      operationId: createReview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReviewRequest"
+      responses:
+        "201":
+          description: Review request successfully created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /review/{reviewId}:
+    get:
+      tags:
+        - Reviews
+      summary: Get review request by ID
+      description: Возвращает информацию о запросе на ревью по его ID
+      operationId: getReviewById
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: ID запроса на ревью
+          schema:
+            type: integer
+            format: int64
+            example: 123
+      responses:
+        "200":
+          description: Review request found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+        - Reviews
+      summary: Update review status
+      description: Изменяет статус запроса на ревью
+      operationId: updateReviewStatus
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: ID запроса на ревью
+          schema:
+            type: integer
+            format: int64
+            example: 123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReviewStatusRequest"
+      responses:
+        "200":
+          description: Review status updated successfully
+          content:
+            application/json:
+              schema:
+                type: string
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reviewer/{reviewerId}:
+    get:
+      tags:
+        - Reviews
+      summary: Get reviews by reviewer ID
+      description: Возвращает список всех запросов на ревью, назначенных на пользователя
+      operationId: getReviewsByReviewerId
+      parameters:
+        - name: reviewerId
+          in: path
+          required: true
+          description: ID пользователя-ревьюера
+          schema:
+            type: integer
+            format: int64
+            example: 456
+      responses:
+        "200":
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Reviewer not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /review/patches/{reviewId}:
+    get:
+      tags:
+        - Patches
+      summary: Get all patches for a review
+      description: Возвращает список всех патчей для указанного запроса на ревью
+      operationId: getPatchesByReviewId
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: ID запроса на ревью
+          schema:
+            type: integer
+            format: int64
+            example: 123
+      responses:
+        "200":
+          description: List of patches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewPatch"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /file/{file}/repository/{repositoryId}:
+    get:
+      tags:
+        - Files
+      summary: Get repository file
+      operationId: getRepositoryFile
+      parameters:
+        - name: file
+          in: path
+          required: true
+          description: Relative path inside repository
+          schema:
+            type: string
+        - name: repositoryId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: File contents
+          content:
+            application/json:
+              schema:
+                type: string
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Repository or file not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /patch:
+    post:
+      tags:
+        - Patches
+      summary: Add a patch to a review
+      description: Добавляет патч к существующему запросу на ревью
+      operationId: addPatchToReview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPatchRequest"
+      responses:
+        "200":
+          description: Patch successfully added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Success"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - message
+        - error
+      properties:
+        message:
+          type: string
+        error:
+          type: string
+
+    AuthResponse:
+      type: object
+      required:
+        - id
+        - email
+        - accessToken
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        accessToken:
+          type: string
+
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 3
+          maxLength: 30
+        password:
+          type: string
+          minLength: 3
+          maxLength: 100
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    User:
+      type: object
+      required:
+        - id
+        - email
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+
+    UpdateEmailRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 3
+          maxLength: 30
+
+    ChangePasswordRequest:
+      type: object
+      required:
+        - oldPassword
+        - newPassword
+      properties:
+        oldPassword:
+          type: string
+          minLength: 3
+          maxLength: 100
+        newPassword:
+          type: string
+          minLength: 3
+          maxLength: 100
+
+    Repository:
+      type: object
+      required:
+        - id
+        - url
+        - cache_name
+      properties:
+        id:
+          type: integer
+          format: int64
+        url:
+          type: string
+          format: uri
+        cache_name:
+          type: string
+
+    CreateRepositoryRequest:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+
+    Patch:
+      type: object
+      required:
+        - hash
+        - authors
+        - message
+      properties:
+        hash:
+          type: string
+        authors:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    PatchDetails:
+      type: object
+      required:
+        - hash
+        - files
+      properties:
+        hash:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatchFile"
+
+    PatchFile:
+      type: object
+      required:
+        - path
+        - operation
+        - isDirectory
+        - hunks
+      properties:
+        path:
+          type: string
+        operation:
+          type: string
+        isDirectory:
+          type: boolean
+        hunks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatchHunk"
+
+    PatchHunk:
+      type: object
+      required:
+        - line
+        - lines
+      properties:
+        line:
+          type: integer
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PatchLine"
+
+    PatchLine:
+      type: object
+      required:
+        - type
+        - text
+      properties:
+        type:
+          type: string
+          enum:
+            - "+"
+            - "-"
+            - " "
+            - move
+        text:
+          type: string
+
+    CreateReviewRequest:
+      type: object
+      required:
+        - title
+        - assignedId
+        - repositoryId
+      properties:
+        title:
+          type: string
+          description: Заголовок запроса на ревью
+          minLength: 3
+          maxLength: 60
+          example: "Review authentication service"
+        assignedId:
+          type: integer
+          format: int64
+          description: ID пользователя, которому назначено ревью
+          example: 456
+        repositoryId:
+          type: integer
+          format: int64
+          description: ID репозитория, который нужно ревьюить
+          example: 789
+        authorName:
+          type: string
+          description: Почта автора
+          example: i.ivanov@email.com
+
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Уникальный ID запроса на ревью
+          example: 123
+        title:
+          type: string
+          description: Заголовок запроса на ревью
+          example: "Review authentication service"
+        repositoryId:
+          type: integer
+          format: int64
+          description: ID репозитория
+          example: 789
+        assigneeId:
+          type: integer
+          format: int64
+          description: ID пользователя, которому назначено ревью
+          example: 456
+        status:
+          type: string
+          description: Статус ревью (open/answered/cloded)
+          example: "open"
+        authorName:
+          type: string
+          description: Почта автора
+          example: i.ivanov@email.com
+        createdAt:
+          type: string
+          format: date-time
+
+    AddPatchRequest:
+      type: object
+      required:
+        - patchHash
+        - reviewRequestId
+      properties:
+        patchHash:
+          type: string
+          description: Хеш патча (например, SHA коммита или хеш изменений)
+          example: "a1b2c3d4e5f6"
+        reviewRequestId:
+          type: integer
+          format: int64
+          description: ID запроса на ревью, к которому добавляется патч
+          example: 123
+
+    ReviewPatch:
+      type: object
+      properties:
+        reviewPatchId:
+          type: integer
+          format: int64
+          description: Уникальный ID патча
+          example: 1
+        patchHash:
+          type: string
+          description: Хеш патча
+          example: "a1b2c3d4e5f6"
+        reviewRequestId:
+          type: integer
+          format: int64
+          description: ID запроса на ревью
+          example: 123
+
+    UpdateReviewStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: Новый статус ревью
+          enum: [open, in_progress, closed, rejected]
+          example: "closed"

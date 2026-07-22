@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-func (h *UsersHTTPHandler) GetUserByEmail(
+func (h *UsersHTTPHandler) GetUsersByEmail(
 	rw http.ResponseWriter,
 	r *http.Request,
 ) {
@@ -16,15 +16,15 @@ func (h *UsersHTTPHandler) GetUserByEmail(
 
 	email := r.PathValue("email")
 
-	user, err := h.usersService.GetUserByEmail(ctx, email)
+	users, err := h.usersService.GetUsersByEmail(ctx, email)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to get user")
 		return
 	}
 
-	response := GetUserResponse{
-		ID:    user.ID,
-		Email: user.Email,
+	response := []GetUserResponse{}
+	for _, user := range users {
+		response = append(response, GetUserResponse{ID: user.ID, Email: user.Email})
 	}
 
 	responseHandler.JSONResponse(response, http.StatusOK)

@@ -25,6 +25,10 @@ import (
 	projects_service "codeshare/internal/features/projects/service"
 	projects_transport "codeshare/internal/features/projects/transport"
 
+	review_repository "codeshare/internal/features/review/repository"
+	review_service "codeshare/internal/features/review/service"
+	review_transport "codeshare/internal/features/review/transport/http"
+
 	users_repository_postgres "codeshare/internal/features/users/repository/postgres"
 	users_service "codeshare/internal/features/users/service"
 	users_transport_http "codeshare/internal/features/users/transport/http"
@@ -60,46 +64,44 @@ func main() {
 	defer db.Close()
 
 	usersRepo := users_repository_postgres.NewUsersRepository(db)
-
 	usersService := users_service.NewUsersService(usersRepo)
-
 	tokenManager := auth.NewTokenManager(auth.NewConfigMust())
-
 	usersHandler := users_transport_http.NewUsersHTTPHandler(
 		usersService,
 		tokenManager,
 	)
 
 	projectsCloner := projects_infra_pijul.NewCloner("./repositories")
-
 	projectsRepo := projects_repository.NewProjectsRepository(db)
-
 	projectsStorage := projects_service.NewRepositoryStorage(
 		projectsCloner,
 		projectsRepo,
 	)
-
 	projectsService := projects_service.NewService(
 		projectsStorage,
 	)
-
 	projectsHandler := projects_transport.NewRepositoriesHTTPHandler(
 		logger,
 		projectsService,
 	)
 
 	patchesRepo := patches_repository.NewProjectsRepository(db)
-
 	patchesPijul := patches_infra_pijul.NewPijul("./repositories")
-
 	patchesService := patches_service.NewService(
 		patchesRepo,
 		patchesPijul,
 	)
-
 	patchesHandler := patches_transport.NewPatchesHTTPHandler(
 		logger,
 		patchesService,
+	)
+
+	reviewsRepo := review_repository.NewReviewsRepository(db)
+	reviewsService := review_service.NewReviewStorage(
+		reviewsRepo,
+	)
+	reviewsHandler := review_transport.NewReviesHTTPHandler(
+		reviewsService,
 	)
 
 	apiVersionRouter := app_http_server.NewAPIVersionRouter(
@@ -109,6 +111,8 @@ func main() {
 	apiVersionRouter.RegisterRouter(usersHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(projectsHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(patchesHandler.Routes()...)
+	apiVersionRouter.RegisterRouter(reviewsHandler.Routes()...)
+
 
 	httpServer := app_http_server.NewHTTPServer(
 		app_http_server.NewConfigMust(),

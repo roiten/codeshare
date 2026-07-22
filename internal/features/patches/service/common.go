@@ -86,4 +86,28 @@ func (s *Service) GetFile(
 	)
 }
 
-// func (s *Service) GetDifference()
+// func (s *Service) GetPatchChunk(
+// 	ctx context.Context,
+// 	repositoryID int64,
+// 	patchHash string,
+// 	page int,
+// 	pageSize int,
+// ) (domain.ChunkedPatchDetails, error) {
+	
+// 	repository, err := s.repositoryReader.GetRepositoryByID(ctx, repositoryID)
+// 	if err != nil {
+// 		return domain.ChunkedPatchDetails{}, err
+// 	}
+
+// 	if pageSize <= 0 || pageSize > 100 {
+// 		pageSize = 10
+// 	}
+
+// 	return s.commander.GetPatchChunk(
+// 		ctx,
+// 		repository,
+// 		patchHash,
+// 		page,
+// 		pageSize,
+// 	)
+// }

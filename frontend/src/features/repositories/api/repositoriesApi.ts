@@ -1,8 +1,33 @@
-import { httpClient } from "../../../shared/api/httpClient";
-import type { Patch, Repository } from "../types";
+import { apiClient, unwrapApiResponse } from "../../../shared/api/httpClient";
 
 export const repositoriesApi = {
-  getAll: () => httpClient.get<Repository[] | Repository>("/repositories/all"),
-  import: (url: string) => httpClient.post<Repository>("/repositories", { url }),
-  getPatches: (repositoryId: number) => httpClient.get<Patch[]>(`/repository/patches/${repositoryId}`),
+  async getAll() {
+    return unwrapApiResponse(await apiClient.GET("/repositories/all"));
+  },
+  async import(url: string) {
+    return unwrapApiResponse(
+      await apiClient.POST("/repositories", { body: { url } }),
+    );
+  },
+  async getPatches(repositoryId: number) {
+    return unwrapApiResponse(
+      await apiClient.GET("/repository/patches/{repositoryId}", {
+        params: { path: { repositoryId } },
+      }),
+    );
+  },
+  async getPatch(repositoryId: number, patchHash: string) {
+    return unwrapApiResponse(
+      await apiClient.GET("/repository/patches/{repositoryId}/{patchHash}", {
+        params: { path: { repositoryId, patchHash } },
+      }),
+    );
+  },
+  async getFile(repositoryId: number, file: string) {
+    return unwrapApiResponse(
+      await apiClient.GET("/file/{file}/repository/{repositoryId}", {
+        params: { path: { file, repositoryId } },
+      }),
+    );
+  },
 };

@@ -1,14 +1,24 @@
-CREATE TABLE review (
+CREATE TABLE review_request (
+    "id" BIGSERIAL PRIMARY KEY,
+    "title"  VARCHAR(120),
+    "repository_id" BIGINT NOT NULL,
+    "assigned_user_id" BIGINT,
+    "author_name" VARCHAR(120),
+    "created_at"  TIMESTAMP NOT NULL DEFAULT NOW(),
+    "status" VARCHAR(15) NOT NULL DEFAULT 'open',
+    FOREIGN KEY (assigned_user_id) REFERENCES "user"(id)
+);
+
+CREATE TABLE review_patch (
     id BIGSERIAL PRIMARY KEY,
-    repository_id BIGINT NOT NULL,
     patch_hash TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    UNIQUE(repository_id, patch_hash)
+    review_request_id BIGINT REFERENCES review_request(id) ON DELETE CASCADE,
+    UNIQUE(patch_hash, review_request_id)
 );
 
 CREATE TABLE review_comment (
     id BIGSERIAL PRIMARY KEY,
-    review_id BIGINT NOT NULL REFERENCES review(id) ON DELETE CASCADE,
+    review_patch_id BIGINT NOT NULL REFERENCES review_request(id) ON DELETE CASCADE,
     author_id BIGINT NOT NULL REFERENCES "user"(id),
     hunk_index INTEGER NOT NULL,
     line_index INTEGER NOT NULL,

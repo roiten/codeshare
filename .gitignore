@@ -3,3 +3,4 @@ go.sum
 codeshare.zip
 logs/
 frontend/node_modules
+.pijul

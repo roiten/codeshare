@@ -19,15 +19,15 @@ func (s *UsersService) GetUserByID(
 	return user, nil
 }
 
-func (s *UsersService) GetUserByEmail(
+func (s *UsersService) GetUsersByEmail(
 	ctx context.Context,
 	email string,
-) (domain.User, error) {
+) ([]domain.User, error) {
 
-	user, err := s.usersRepository.GetUserByEmail(ctx, email)
+	users, err := s.usersRepository.GetUsersByEmail(ctx, email)
 	if err != nil {
-		return domain.User{}, fmt.Errorf("get user by email: %w", err)
+		return nil, fmt.Errorf("get users by email: %w", err)
 	}
 
-	return user, nil
+	return users, nil
 }

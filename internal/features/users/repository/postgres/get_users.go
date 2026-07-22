@@ -45,10 +45,10 @@ func (r *UsersRepository) GetUserByID(
 	return user, nil
 }
 
-func (r *UsersRepository) GetUserByEmail(
+func (r *UsersRepository) GetUsersByEmail(
 	ctx context.Context,
 	email string,
-) (domain.User, error) {
+) ([]domain.User, error) {
 
 	query := `
 	SELECT
@@ -56,28 +56,37 @@ func (r *UsersRepository) GetUserByEmail(
 		email,
 		password_hash
 	FROM "user"
-	WHERE email = $1;
+	WHERE email LIKE $1 || '%';
 	`
 
-	var user domain.User
-
-	err := r.db.QueryRowContext(
-		ctx,
-		query,
-		email,
-	).Scan(
-		&user.ID,
-		&user.Email,
-		&user.PasswordHash,
-	)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.User{}, app_errors.ErrNotFound
-	}
-
+	rows, err := r.db.QueryContext(ctx, query, email)
 	if err != nil {
-		return domain.User{}, err
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []domain.User
+
+	for rows.Next() {
+		var user domain.User
+		err := rows.Scan(
+			&user.ID,
+			&user.Email,
+			&user.PasswordHash,
+		)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
 	}
 
-	return user, nil
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(users) == 0 {
+		return nil, app_errors.ErrNotFound
+	}
+
+	return users, nil
 }
