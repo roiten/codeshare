@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { appStoreActions, useAppStore } from "../../shared/store/appStore";
-import { repositoriesApi } from "../repositories/api/repositoriesApi";
-import { usePatchDetails } from "../repositories/hooks/usePatchDetails";
-import { RepositoryContent } from "../repositories/view/ShowPatches/RepositoryContent/RepositoryContent";
-import styles from "../repositories/RepositoriesPage.module.css";
+import { repositoriesApi } from "./api/repositoriesApi";
+import { usePatchDetails } from "./hooks/usePatchDetails";
+import { RepositoryContent } from "./view/ShowPatches/RepositoryContent/RepositoryContent";
+import styles from "./ReviewPatchPage.module.css";
 import { type Patch, type Repository, type ReviewPatch } from "./types";
 import { reviewsApi } from "./api/reviewApi";
 
@@ -19,6 +19,10 @@ function ReviewPatchPage({ reviewId: reviewIdProp }: ReviewPatchPageProps) {
   const [repository, setRepository] = useState<Repository | null>(null);
   const [patches, setPatches] = useState<Patch[] | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    appStoreActions.selectReview(reviewId)
+  }, [])
 
   useEffect(() => {
     let cancelled = false;

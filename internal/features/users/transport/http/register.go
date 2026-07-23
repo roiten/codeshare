@@ -14,7 +14,7 @@ type RegisterRequest struct {
 }
 
 type AuthResponse struct {
-	ID          int    `json:"id"`
+	ID          int64    `json:"id"`
 	Email       string `json:"email"`
 	AccessToken string `json:"accessToken"`
 }

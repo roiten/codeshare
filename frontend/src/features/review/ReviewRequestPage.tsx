@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { usersApi } from "../../api/usersApi";
-import Dropdown from "../../../../shared/components/Dropdown/Dropdown";
-import { v4 as uuidv4 } from 'uuid';
-import type { components } from "../../../../../api/schema";
-import styles from "./ReviewRequest.module.css";
-import { repositoriesApi } from "../../api/repositoriesApi";
-import { Repository } from "../../types";
-import { reviewsApi } from "../../api/reviewApi";
+import { usersApi } from "./api/usersApi";
+import Dropdown from "../../shared/components/Dropdown/Dropdown";
+import type { components } from "../../../api/schema";
+import styles from "./ReviewRequestPage.module.css";
+import { repositoriesApi } from "./api/repositoriesApi";
+import { Repository } from "./types";
+import { reviewsApi } from "./api/reviewApi";
 import { useNavigate } from "react-router-dom";
 
 type User = components["schemas"]["User"];
@@ -17,11 +16,11 @@ type Option = {
   value?: string;
 };
 
-type ReviewRequestProps = {
+type ReviewRequestPageProps = {
   repository: Repository | null;
 }
 
-function ReviewRequest({repository}: ReviewRequestProps) {
+function ReviewRequestPage({repository}: ReviewRequestPageProps) {
   const [text, setText] = useState<string>("");
   const [assignee, setAssignee] = useState<string>("");
   const [possibleAssignee, setPossibleAssignee] = useState<User[] | null>(null);
@@ -193,8 +192,8 @@ function ReviewRequest({repository}: ReviewRequestProps) {
 
   const handleCreateReview = async () => {
     if (assignee && repository) {
-      const creator = await usersApi.getCurrentUserWithAuth()
-      return await reviewsApi.create(text, Number(assignee), repository?.id, creator.email)
+      // const creator = await usersApi.getCurrentUserWithAuth()
+      return await reviewsApi.create(text, Number(assignee), repository?.id)
     }
     return null
   }
@@ -383,4 +382,4 @@ function ReviewRequest({repository}: ReviewRequestProps) {
   );
 }
 
-export { ReviewRequest };
+export { ReviewRequestPage };

@@ -7,16 +7,9 @@ import { RepositorySidebar } from "./view/ShowPatches/RepositorySidebar/Reposito
 import { RepositoryContent } from "./view/ShowPatches/RepositoryContent/RepositoryContent";
 import styles from "./RepositoriesPage.module.css";
 import type { Repository } from "./types";
-import { ReviewRequest } from "./view/ReviewRequest/ReviewRequest";
 import { appStoreActions, useAppStore } from "../../shared/store/appStore";
 
-type PageMode = "patches" | "review-request" | "no-choose";
-
-type RepositoriesPageProps = {
-  mode?: PageMode;
-};
-
-function RepositoriesPage({ mode = "no-choose" }: RepositoriesPageProps) {
+function RepositoriesPage() {
   const selected = useAppStore((state) => state.selectedRepository);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const navigate = useNavigate();
@@ -69,43 +62,11 @@ function RepositoriesPage({ mode = "no-choose" }: RepositoriesPageProps) {
       />
       {selected && (
         <>
-          {mode !== "no-choose" && (
-            <button 
-              className={styles.backButton} 
-              onClick={handleGoBack}
-              aria-label="Назад к выбору режима"
-            >
-              ← Назад
-            </button>
-          )}
-
-          {mode === "no-choose" && (
-            <div className={styles.pageOptions}>
-              <span 
-                className={styles.option} 
-                onClick={() => navigate(`/repositories/${selected.id}/review-request`)}
-              >
-                [create review request]
-              </span>
-
-              <span 
-                className={styles.option} 
-                onClick={() => navigate(`/repositories/${selected.id}/patches`)}
-              >
-                [view patches]
-              </span>
-            </div>
-          )}
-
-          {mode === "patches" && (
-            <RepositoryContent
-              repository={selected}
-              patchList={patchList}
-              details={details}
-            />
-          )}
-
-          {mode === "review-request" && <ReviewRequest repository={selected} />}
+          <RepositoryContent
+            repository={selected}
+            patchList={patchList}
+            details={details}
+          />
         </>
       )}
     </main>

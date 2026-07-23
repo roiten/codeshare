@@ -236,6 +236,26 @@ export interface paths {
         patch: operations["updateReviewStatus"];
         trace?: never;
     };
+    "/reviews/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get reviews created by me
+         * @description Возвращает список всех запросов на ревью, созданных пользователем
+         */
+        get: operations["getMyReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reviewer/{reviewerId}": {
         parameters: {
             query?: never;
@@ -311,6 +331,90 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a comment on a patch
+         * @description Создает комментарий к конкретному патчу в ревью
+         */
+        post: operations["createComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/review/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get all comments for a review
+         * @description Возвращает все комментарии для всех патчей в ревью
+         */
+        get: operations["getCommentsByReviewId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/patch/{reviewPatchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get comments for a specific patch in a review
+         * @description Возвращает все комментарии к конкретному патчу в ревью
+         */
+        get: operations["getCommentsByReviewPatchId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comment/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment
+         * @description Удаляет комментарий. Доступно только автору комментария
+         */
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a comment
+         * @description Обновляет текст комментария. Доступно только автору комментария
+         */
+        patch: operations["updateComment"];
         trace?: never;
     };
 }
@@ -404,10 +508,11 @@ export interface components {
              */
             repositoryId: number;
             /**
-             * @description Почта автора
-             * @example i.ivanov@email.com
+             * Format: int64
+             * @description ID автора
+             * @example 675
              */
-            authorName?: string;
+            authorId?: number;
         };
         ReviewResponse: {
             /**
@@ -439,10 +544,11 @@ export interface components {
              */
             status?: string;
             /**
-             * @description Почта автора
-             * @example i.ivanov@email.com
+             * Format: int64
+             * @description ID автора
+             * @example 33
              */
-            authorName?: string;
+            authorId?: number;
             /** Format: date-time */
             createdAt?: string;
         };
@@ -485,6 +591,86 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "in_progress" | "closed" | "rejected";
+        };
+        CreateCommentRequest: {
+            /**
+             * Format: int64
+             * @description ID патча в ревью, к которому относится комментарий
+             * @example 456
+             */
+            reviewPatchId: number;
+            /**
+             * @description Индекс ханка в файле патча
+             * @example 0
+             */
+            hunkIndex: number;
+            /**
+             * @description Индекс строки в ханке
+             * @example 5
+             */
+            lineIndex: number;
+            /**
+             * @description Текст комментария
+             * @example This line looks suspicious. Consider using a constant instead.
+             */
+            text: string;
+        };
+        UpdateCommentRequest: {
+            /**
+             * @description Обновленный текст комментария
+             * @example Actually, this is fine. Please ignore my previous comment.
+             */
+            text: string;
+        };
+        CommentResponse: {
+            /**
+             * Format: int64
+             * @description Уникальный ID комментария
+             * @example 789
+             */
+            id?: number;
+            /**
+             * Format: int64
+             * @description ID патча в ревью
+             * @example 456
+             */
+            reviewPatchId?: number;
+            /**
+             * Format: int64
+             * @description ID автора комментария
+             * @example 123
+             */
+            authorId?: number;
+            /**
+             * @description Email автора комментария
+             * @example john.doe@example.com
+             */
+            authorEmail?: string;
+            /**
+             * @description Индекс ханка в файле патча
+             * @example 0
+             */
+            hunkIndex?: number;
+            /**
+             * @description Индекс строки в ханке
+             * @example 5
+             */
+            lineIndex?: number;
+            /**
+             * @description Текст комментария
+             * @example This line looks suspicious. Consider using a constant instead.
+             */
+            text?: string;
+            /**
+             * Format: date-time
+             * @description Дата и время создания комментария
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Дата и время последнего обновления комментария
+             */
+            updatedAt?: string;
         };
     };
     responses: never;
@@ -1176,6 +1362,53 @@ export interface operations {
             };
         };
     };
+    getMyReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponse"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Reviewer not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getReviewsByReviewerId: {
         parameters: {
             query?: never;
@@ -1362,6 +1595,321 @@ export interface operations {
                 };
             };
             /** @description Review not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Comment created successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Review patch not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCommentsByReviewId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID ревью */
+                reviewId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentResponse"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Review not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCommentsByReviewPatchId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID патча в ревью */
+                reviewPatchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentResponse"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Review patch not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID комментария */
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment deleted successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Comment deleted */
+                        message?: string;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden - not the author */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Comment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID комментария */
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Comment updated successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Comment updated */
+                        message?: string;
+                    };
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden - not the author */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Comment not found */
             404: {
                 headers: {
                     [name: string]: unknown;

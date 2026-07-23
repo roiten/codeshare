@@ -10,7 +10,7 @@ import (
 
 func (r *UsersRepository) GetUserByID(
 	ctx context.Context,
-	id int,
+	id int64,
 ) (domain.User, error) {
 
 	query := `

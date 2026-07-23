@@ -1,12 +1,12 @@
 package domain
 
 type User struct {
-	ID           int
+	ID           int64
 	Email        string
 	PasswordHash string
 }
 
-func NewUser(id int, email, passwordHash string) User {
+func NewUser(id int64, email, passwordHash string) User {
 	return User{
 		ID:           id,
 		Email:        email,

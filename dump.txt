@@ -1,0 +1,4770 @@
+[app/]
+[app/auth/]
+app/auth/config.go
+---
+package auth
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/kelseyhightower/envconfig"
+)
+
+type Config struct {
+	JWTSecret      string        `envconfig:"JWT_SECRET" required:"true"`
+	AccessTokenTTL time.Duration `envconfig:"ACCESS_TOKEN_TTL" default:"24h"`
+}
+
+func NewConfig() (Config, error) {
+	var config Config
+
+	if err := envconfig.Process("AUTH", &config); err != nil {
+		return Config{}, fmt.Errorf("process envconfig: %w", err)
+	}
+
+	return config, nil
+}
+
+func NewConfigMust() Config {
+	config, err := NewConfig()
+	if err != nil {
+		err = fmt.Errorf("get auth config: %w", err)
+		panic(err)
+	}
+
+	return config
+}
+---
+
+app/auth/context.go
+---
+package auth
+
+import (
+	"context"
+	"fmt"
+
+	app_errors "codeshare/internal/app/errors"
+)
+
+type contextKey string
+
+const userIDContextKey contextKey = "auth_user_id"
+
+func ContextWithUserID(ctx context.Context, userID int) context.Context {
+	return context.WithValue(ctx, userIDContextKey, userID)
+}
+
+func UserIDFromContext(ctx context.Context) (int, error) {
+	userID, ok := ctx.Value(userIDContextKey).(int)
+	if !ok || userID == 0 {
+		return 0, fmt.Errorf("user id not found in context: %w", app_errors.ErrUnauthorized)
+	}
+
+	return userID, nil
+}
+---
+
+app/auth/password.go
+---
+package auth
+
+import "golang.org/x/crypto/bcrypt"
+
+func HashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword(
+		[]byte(password),
+		bcrypt.DefaultCost,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	return string(hash), nil
+}
+
+func CheckPassword(hash, password string) error {
+	return bcrypt.CompareHashAndPassword(
+		[]byte(hash),
+		[]byte(password),
+	)
+}
+---
+
+app/auth/token.go
+---
+package auth
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	app_errors "codeshare/internal/app/errors"
+)
+
+type TokenManager struct {
+	secret []byte
+	ttl    time.Duration
+}
+
+type Claims struct {
+	UserID    int
+	ExpiresAt time.Time
+}
+
+type jwtHeader struct {
+	Alg string `json:"alg"`
+	Typ string `json:"typ"`
+}
+
+type jwtClaims struct {
+	Subject   string `json:"sub"`
+	ExpiresAt int64  `json:"exp"`
+	IssuedAt  int64  `json:"iat"`
+}
+
+func NewTokenManager(config Config) *TokenManager {
+	return &TokenManager{
+		secret: []byte(config.JWTSecret),
+		ttl:    config.AccessTokenTTL,
+	}
+}
+
+func (m *TokenManager) NewAccessToken(userID int) (string, error) {
+	now := time.Now().UTC()
+	claims := jwtClaims{
+		Subject:   strconv.Itoa(userID),
+		IssuedAt:  now.Unix(),
+		ExpiresAt: now.Add(m.ttl).Unix(),
+	}
+
+	headerPart, err := encodeJSON(jwtHeader{Alg: "HS256", Typ: "JWT"})
+	if err != nil {
+		return "", err
+	}
+
+	claimsPart, err := encodeJSON(claims)
+	if err != nil {
+		return "", err
+	}
+
+	unsigned := headerPart + "." + claimsPart
+	signature := m.sign(unsigned)
+
+	return unsigned + "." + signature, nil
+}
+
+func (m *TokenManager) ParseAccessToken(token string) (Claims, error) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return Claims{}, fmt.Errorf("invalid token format: %w", app_errors.ErrUnauthorized)
+	}
+
+	unsigned := parts[0] + "." + parts[1]
+	expectedSignature := m.sign(unsigned)
+	if !hmac.Equal([]byte(expectedSignature), []byte(parts[2])) {
+		return Claims{}, fmt.Errorf("invalid token signature: %w", app_errors.ErrUnauthorized)
+	}
+
+	var header jwtHeader
+	if err := decodeJSON(parts[0], &header); err != nil {
+		return Claims{}, fmt.Errorf("decode token header: %w", app_errors.ErrUnauthorized)
+	}
+	if header.Alg != "HS256" || header.Typ != "JWT" {
+		return Claims{}, fmt.Errorf("unsupported token header: %w", app_errors.ErrUnauthorized)
+	}
+
+	var payload jwtClaims
+	if err := decodeJSON(parts[1], &payload); err != nil {
+		return Claims{}, fmt.Errorf("decode token claims: %w", app_errors.ErrUnauthorized)
+	}
+
+	userID, err := strconv.Atoi(payload.Subject)
+	if err != nil || userID == 0 {
+		return Claims{}, fmt.Errorf("invalid token subject: %w", app_errors.ErrUnauthorized)
+	}
+
+	expiresAt := time.Unix(payload.ExpiresAt, 0).UTC()
+	if !time.Now().UTC().Before(expiresAt) {
+		return Claims{}, fmt.Errorf("token expired: %w", app_errors.ErrUnauthorized)
+	}
+
+	return Claims{
+		UserID:    userID,
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+func (m *TokenManager) sign(unsigned string) string {
+	mac := hmac.New(sha256.New, m.secret)
+	mac.Write([]byte(unsigned))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func encodeJSON(value any) (string, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+
+	return base64.RawURLEncoding.EncodeToString(data), nil
+}
+
+func decodeJSON(part string, value any) error {
+	data, err := base64.RawURLEncoding.DecodeString(part)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(data, value)
+}
+---
+
+[app/domain/]
+app/domain/change_password.go
+---
+package domain
+
+import (
+	app_errors "codeshare/internal/app/errors"
+	"fmt"
+)
+
+type ChangePassword struct {
+	ID          int
+	OldPassword string
+	NewPassword string
+}
+
+func NewChangePassword(
+	id int,
+	oldPassword string,
+	newPassword string,
+) ChangePassword {
+	return ChangePassword{
+		ID:          id,
+		OldPassword: oldPassword,
+		NewPassword: newPassword,
+	}
+}
+
+func (c *ChangePassword) Validate() error {
+	if c.ID == UninitID {
+		return fmt.Errorf("invalid id: %w", app_errors.ErrInvalidArgument)
+	}
+
+	if len(c.NewPassword) < 3 || len(c.NewPassword) > 100 {
+		return fmt.Errorf(
+			"invalid new password: %w",
+			app_errors.ErrInvalidArgument,
+		)
+	}
+
+	return nil
+}
+---
+
+app/domain/comment.go
+---
+package domain
+
+import (
+	"time"
+)
+
+type Comment struct {
+	ID           int64     `json:"id"`
+	ReviewPatchID int64    `json:"reviewPatchId"`
+	AuthorID     int64     `json:"authorId"`
+	HunkIndex    int       `json:"hunkIndex"`
+	LineIndex    int       `json:"lineIndex"`
+	Text         string    `json:"text"`
+	CreatedAt    time.Time `json:"createdAt"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+}
+
+type CreateComment struct {
+	ReviewPatchID int64  `json:"reviewPatchId"`
+	AuthorID      int64  `json:"authorId"`
+	HunkIndex     int    `json:"hunkIndex"`
+	LineIndex     int    `json:"lineIndex"`
+	Text          string `json:"text"`
+}
+
+type UpdateComment struct {
+	ID   int64  `json:"id"`
+	Text string `json:"text"`
+}
+
+type CommentResponse struct {
+	ID           int64     `json:"id"`
+	ReviewPatchID int64    `json:"reviewPatchId"`
+	AuthorID     int64     `json:"authorId"`
+	AuthorEmail  string    `json:"authorEmail"`
+	HunkIndex    int       `json:"hunkIndex"`
+	LineIndex    int       `json:"lineIndex"`
+	Text         string    `json:"text"`
+	CreatedAt    time.Time `json:"createdAt"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+}---
+
+app/domain/consts.go
+---
+package domain
+
+var (
+	UninitID = -1
+)
+---
+
+app/domain/create_user.go
+---
+package domain
+
+import (
+	app_errors "codeshare/internal/app/errors"
+	"fmt"
+	"regexp"
+)
+
+type CreateUser struct {
+	Email    string
+	Password string
+}
+
+func NewCreateUser(email, password string) CreateUser {
+	return CreateUser{
+		Email:    email,
+		Password: password,
+	}
+}
+
+func (u *CreateUser) Validate() error {
+	emailLen := len([]rune(u.Email))
+	if emailLen < 3 || emailLen > 30 {
+		return fmt.Errorf(
+			"invalid `Email` len: %d: %w",
+			emailLen,
+			app_errors.ErrInvalidArgument,
+		)
+	}
+
+	re := regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+	if !re.MatchString(u.Email) {
+		return fmt.Errorf(
+			"invalid `Email` format: %w",
+			app_errors.ErrInvalidArgument,
+		)
+	}
+
+	pwdLen := len([]rune(u.Password))
+	if pwdLen < 3 || pwdLen > 100 {
+		return fmt.Errorf(
+			"invalid `Password` len: %d: %w",
+			pwdLen,
+			app_errors.ErrInvalidArgument,
+		)
+	}
+
+	return nil
+}
+---
+
+app/domain/patch.go
+---
+package domain
+
+type ReviewPatch struct {
+	ReviewPatchId int64    `json:"reviewPatchId"`
+	PatchHash     string    `json:"patchHash"`
+	ReviewRequestId int64    `json:"reviewRequestId"`
+}
+
+func NewPatch(id int64, patchHash string, reviewRequestId int64) ReviewPatch {
+	return ReviewPatch {
+		ReviewPatchId:           id,
+		PatchHash: patchHash,
+		ReviewRequestId: reviewRequestId,
+	}
+}
+---
+
+app/domain/pijul.go
+---
+package domain
+
+import (
+	"context"
+	"time"
+)
+
+type Patch struct {
+	Hash      string
+	Authors   []string
+	Timestamp time.Time
+	Message   string
+}
+
+type PatchDetails struct {
+	Hash  string      `json:"hash"`
+	Files []PatchFile `json:"files"`
+}
+
+type PatchFile struct {
+	Path        string      `json:"path"`
+	Operation   string      `json:"operation"`
+	IsDirectory bool        `json:"isDirectory"`
+	Hunks       []PatchHunk `json:"hunks"`
+}
+
+type PatchHunk struct {
+	Line  int         `json:"line"`
+	Lines []PatchLine `json:"lines"`
+}
+
+type PatchLine struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type Pijul interface {
+	GetPatches(ctx context.Context, repository Repository) ([]Patch, error)
+
+	GetPatch(
+		ctx context.Context,
+		repository Repository,
+		patchHash string,
+	) (PatchDetails, error)
+
+	GetFile(
+		ctx context.Context,
+		repository Repository,
+		path string,
+	) (string, error)
+}---
+
+app/domain/repo.go
+---
+package domain
+
+import (
+	"codeshare/internal/features/projects/infrastructure/utils"
+	"context"
+)
+
+type Repository struct {
+	ID        int64
+	URL       string
+	CacheName string
+	OwnerName string
+}
+
+func NewRepository(id int64, url string, cacheName utils.CacheName) (Repository, error) {
+
+	return Repository{
+		ID:        id,
+		URL:       url,
+		CacheName: cacheName.User + "/" + cacheName.Project,
+		OwnerName: cacheName.User,
+	}, nil
+}
+
+type RepositoryStorage interface {
+	Clone(ctx context.Context, repository Repository) error
+	SaveRepository(ctx context.Context, rep Repository) (Repository, error)
+	GetRepositories(ctx context.Context, owner string) ([]Repository, error)
+	GetAllRepositories(ctx context.Context) ([]Repository, error)
+}
+---
+
+app/domain/review.go
+---
+package domain
+
+import (
+	"context"
+	"time"
+)
+
+type ReviewRequest struct {
+    ID           int64   `json:"id"`             
+    Title        string `json:"title"`        
+    RepositoryID int64   `json:"repositoryId"` 
+    AssigneeID   int64   `json:"assigneeId"`  
+	AuthorName string `json:"authorName"`
+}
+
+func NewReviewRequest(id int64, title string, assignedId int64, repositoryId int64, authorName string) ReviewRequest {
+	return ReviewRequest{
+		ID:           id,
+		Title: title,
+		RepositoryID: repositoryId,
+		AssigneeID: assignedId,
+		AuthorName: authorName,
+		
+	}
+}
+
+type ReviewStorage interface {
+	NewReviewRequest(ctx context.Context, review ReviewRequest) error
+}
+
+type ReviewResponse struct {
+    ID           int64   `json:"id"`             
+    Title        string `json:"title"`        
+    RepositoryID int64   `json:"repositoryId"` 
+    AssigneeID   int64   `json:"assigneeId"`  
+	AuthorName string `json:"authorName"`
+	Status string `json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
+}---
+
+app/domain/update_email.go
+---
+package domain
+
+import (
+	app_errors "codeshare/internal/app/errors"
+	"fmt"
+	"regexp"
+)
+
+type UpdateEmail struct {
+	ID    int
+	Email string
+}
+
+func NewUpdateEmail(id int, email string) UpdateEmail {
+	return UpdateEmail{
+		ID:    id,
+		Email: email,
+	}
+}
+
+func (u *UpdateEmail) Validate() error {
+	if u.ID == UninitID {
+		return fmt.Errorf("invalid id: %w", app_errors.ErrInvalidArgument)
+	}
+
+	emailLen := len([]rune(u.Email))
+	if emailLen < 3 || emailLen > 30 {
+		return fmt.Errorf(
+			"invalid `Email` len: %d: %w",
+			emailLen,
+			app_errors.ErrInvalidArgument,
+		)
+	}
+
+	re := regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+	if !re.MatchString(u.Email) {
+		return fmt.Errorf(
+			"invalid `Email` format: %w",
+			app_errors.ErrInvalidArgument,
+		)
+	}
+
+	return nil
+}
+---
+
+app/domain/user.go
+---
+package domain
+
+type User struct {
+	ID           int
+	Email        string
+	PasswordHash string
+}
+
+func NewUser(id int, email, passwordHash string) User {
+	return User{
+		ID:           id,
+		Email:        email,
+		PasswordHash: passwordHash,
+	}
+}
+
+func NewUserUninit(email, passwordHash string) User {
+	return NewUser(UninitID, email, passwordHash)
+}
+---
+
+[app/errors/]
+app/errors/errors.go
+---
+package app_errors
+
+import "errors"
+
+var (
+	ErrNotFound           = errors.New("not found")
+	ErrInvalidArgument    = errors.New("invalid argument")
+	ErrUnauthorized       = errors.New("unauthorized")
+	ErrConflict           = errors.New("conflict")
+	ErrInvalidCredentials = errors.New("invalid credentials")
+)
+
+type withMessage struct {
+	message string
+	target  error
+}
+
+func (e withMessage) Error() string {
+	return e.message
+}
+
+func (e withMessage) Unwrap() error {
+	return e.target
+}
+
+func NewConflict(message string) error {
+	return withMessage{
+		message: message,
+		target:  ErrConflict,
+	}
+}
+---
+
+[app/logger/]
+app/logger/config.go
+---
+package app_logger
+
+import (
+	"fmt"
+	"os"
+)
+
+type Config struct {
+	Level  string
+	Folder string
+}
+
+func NewConfig() (Config, error) {
+	level := os.Getenv("LOGGER_LEVEL")
+	if level == "" {
+		level = "INFO"
+	}
+
+	folder := os.Getenv("LOG_FOLDER")
+	if folder == "" {
+		folder = "logs"
+	}
+
+	return Config{Level: level, Folder: folder}, nil
+}
+
+func NewConfigMust() Config {
+	cfg, err := NewConfig()
+	if err != nil {
+		panic(fmt.Errorf("config error: %w", err))
+	}
+	return cfg
+}
+---
+
+app/logger/logger.go
+---
+package app_logger
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type Logger struct {
+	*log.Logger
+	level  string
+	file   *os.File
+	fields []string
+}
+
+const (
+	LevelDebug = 1
+	LevelInfo  = 2
+	LevelWarn  = 3
+	LevelError = 4
+)
+
+func (lgr *Logger) getLevel() int {
+	switch lgr.level {
+	case "DEBUG":
+		return LevelDebug
+	case "INFO":
+		return LevelInfo
+	case "WARN":
+		return LevelWarn
+	case "ERROR":
+		return LevelError
+	default:
+		return LevelInfo
+	}
+}
+
+func FromContext(ctx context.Context) *Logger {
+	log, ok := ctx.Value("log").(*Logger)
+	if !ok {
+		panic("no logger in context")
+	}
+
+	return log
+}
+
+func NewLogger(cfg Config) (*Logger, error) {
+	if err := os.MkdirAll(cfg.Folder, 0755); err != nil {
+		return nil, fmt.Errorf("mkdir: %w", err)
+	}
+
+	timestamp := time.Now().UTC().Format("2006-01-02T15-04-05")
+	logPath := filepath.Join(cfg.Folder, fmt.Sprintf("%s.log", timestamp))
+
+	file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return nil, fmt.Errorf("open file: %w", err)
+	}
+
+	multi := io.MultiWriter(file, os.Stdout)
+	lgr := log.New(multi, "", log.Ldate|log.Ltime|log.LUTC)
+
+	return &Logger{
+		Logger: lgr,
+		level:  cfg.Level,
+		file:   file,
+		fields: []string{},
+	}, nil
+}
+
+func (lgr *Logger) shouldLog(msgLevel int) bool {
+	return msgLevel >= lgr.getLevel()
+}
+
+func (lgr *Logger) formatFields() string {
+	if len(lgr.fields) == 0 {
+		return ""
+	}
+	return " " + strings.Join(lgr.fields, " ")
+}
+
+func (lgr *Logger) logMessage(level string, msgLevel int, v ...interface{}) {
+	if !lgr.shouldLog(msgLevel) {
+		return
+	}
+
+	prefix := fmt.Sprintf("[%s]", level)
+	fields := lgr.formatFields()
+	message := fmt.Sprint(v...)
+
+	lgr.Println(prefix + fields + " " + message)
+}
+
+func (lgr *Logger) Debug(v ...interface{}) {
+	lgr.logMessage("DEBUG", LevelDebug, v...)
+}
+
+func (lgr *Logger) Info(v ...interface{}) {
+	lgr.logMessage("INFO", LevelInfo, v...)
+}
+
+func (lgr *Logger) Warn(v ...interface{}) {
+	lgr.logMessage("WARN", LevelWarn, v...)
+}
+
+func (lgr *Logger) Error(v ...interface{}) {
+	lgr.logMessage("ERROR", LevelError, v...)
+}
+
+func (lgr *Logger) Close() error {
+	return lgr.file.Close()
+}
+
+func (lgr *Logger) With(fields ...interface{}) *Logger {
+	var fieldStrs []string
+
+	for i := 0; i < len(fields); i += 2 {
+		if i+1 < len(fields) {
+			key := fmt.Sprint(fields[i])
+			value := fmt.Sprint(fields[i+1])
+			fieldStrs = append(fieldStrs, fmt.Sprintf("%s=%s", key, value))
+		}
+	}
+
+	newLogger := &Logger{
+		Logger: lgr.Logger,
+		level:  lgr.level,
+		file:   lgr.file,
+		fields: append(lgr.fields, fieldStrs...),
+	}
+
+	return newLogger
+}
+
+func (lgr *Logger) WithError(err error) *Logger {
+	if err != nil {
+		return lgr.With("error", err.Error())
+	}
+	return lgr
+}
+---
+
+[app/storage/]
+[app/storage/postgres/]
+app/storage/postgres/config.go
+---
+package postgres
+
+import (
+	"fmt"
+	"os"
+)
+
+type Config struct {
+	Host     string
+	Port     string
+	User     string
+	Password string
+	DBName   string
+	SSLMode  string
+}
+
+func NewConfigMust() Config {
+	cfg := Config{
+		Host:     os.Getenv("DB_HOST"),
+		Port:     os.Getenv("DB_PORT"),
+		User:     os.Getenv("DB_USER"),
+		Password: os.Getenv("DB_PASSWORD"),
+		DBName:   os.Getenv("DB_NAME"),
+		SSLMode:  os.Getenv("DB_SSLMODE"),
+	}
+
+	if cfg.Host == "" {
+		cfg.Host = "localhost"
+	}
+
+	if cfg.Port == "" {
+		cfg.Port = "5432"
+	}
+
+	if cfg.SSLMode == "" {
+		cfg.SSLMode = "disable"
+	}
+
+	return cfg
+}
+
+func (c Config) ConnectionString() string {
+	return fmt.Sprintf(
+		"postgres://%s:%s@%s:%s/%s?sslmode=%s",
+		c.User,
+		c.Password,
+		c.Host,
+		c.Port,
+		c.DBName,
+		c.SSLMode,
+	)
+}
+---
+
+app/storage/postgres/repository.go
+---
+package postgres
+
+import (
+	"database/sql"
+
+	_ "github.com/lib/pq"
+)
+
+func New(cfg Config) (*sql.DB, error) {
+	db, err := sql.Open("postgres", cfg.ConnectionString())
+	if err != nil {
+		return nil, err
+	}
+
+	if err := db.Ping(); err != nil {
+		return nil, err
+	}
+
+	return db, nil
+}
+---
+
+[app/transport/]
+[app/transport/http/]
+[app/transport/http/middleware/]
+app/transport/http/middleware/common.go
+---
+package app_http_middleware
+
+import (
+	"codeshare/internal/app/auth"
+	app_errors "codeshare/internal/app/errors"
+	app_logger "codeshare/internal/app/logger"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func RequestID() Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestId := r.Header.Get("X-Request-ID")
+			if requestId == "" {
+				requestId = uuid.NewString()
+			}
+			r.Header.Set("X-Request-ID", requestId)
+			w.Header().Set("X-Request-ID", requestId)
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func Auth(tokenManager *auth.TokenManager) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			log := app_logger.FromContext(ctx)
+			responseHandler := app_http_response.NewHTTPResponseHandler(log, w)
+
+			header := r.Header.Get("Authorization")
+			if header == "" {
+				responseHandler.ErrorResponse(app_errors.ErrUnauthorized, "authorization header is required")
+				return
+			}
+
+			const bearerPrefix = "Bearer "
+			if !strings.HasPrefix(header, bearerPrefix) {
+				responseHandler.ErrorResponse(app_errors.ErrUnauthorized, "authorization header must use bearer token")
+				return
+			}
+
+			claims, err := tokenManager.ParseAccessToken(strings.TrimSpace(strings.TrimPrefix(header, bearerPrefix)))
+			if err != nil {
+				responseHandler.ErrorResponse(err, "invalid access token")
+				return
+			}
+
+			ctx = auth.ContextWithUserID(ctx, claims.UserID)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+func Logger(log *app_logger.Logger) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestID := r.Header.Get("X-Request-ID")
+			l := log.With(fmt.Sprintf("request_id %v url %v", requestID, r.URL.String()))
+
+			ctx := context.WithValue(r.Context(), "log", l)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+
+	}
+}
+
+func Panic() Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+			log := app_logger.FromContext(ctx)
+			responseHandler := app_http_response.NewHTTPResponseHandler(log, w)
+
+			defer func() {
+				if p := recover(); p != nil {
+					responseHandler.PanicResponse(p, "during handle http request got unexpected panic")
+					// log.Error(string(debug.Stack()))
+				}
+			}()
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func Trace() Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx := r.Context()
+
+			log := app_logger.FromContext(ctx)
+
+			rw := app_http_response.NewResponseWriter(w)
+
+			before := time.Now()
+
+			log.With(
+				"time", before.UTC().Format(time.RFC3339),
+				"method", r.Method,
+				"path", r.URL.Path,
+				"remote_addr", r.RemoteAddr,
+			).Debug(">>> incoming HTTP request")
+
+			next.ServeHTTP(rw, r)
+
+			latency := time.Since(before)
+
+			log.With(
+				"status_code", rw.GetStatusCodeOrPanic(),
+				"latency", latency.String(),
+				"method", r.Method,
+				"path", r.URL.Path,
+			).Debug("<<< done HTTP request")
+		})
+	}
+}
+---
+
+app/transport/http/middleware/middleware.go
+---
+package app_http_middleware
+
+import "net/http"
+
+type Middleware func(http.Handler) http.Handler
+
+func ChainMiddleware(
+	h http.Handler,
+	m ...Middleware,
+) http.Handler {
+	if len(m) == 0 {
+		return h
+	}
+
+	for i := len(m) - 1; i >= 0; i-- {
+		h = m[i](h)
+	}
+
+	return h
+}
+---
+
+[app/transport/http/request/]
+app/transport/http/request/decode.go
+---
+package app_http_request
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"github.com/go-playground/validator/v10"
+)
+
+var requestValidator = validator.New()
+
+func DecodeAndValidateRequest(r *http.Request, dest any) error {
+	if err := json.NewDecoder(r.Body).Decode(dest); err != nil {
+		return fmt.Errorf("decode json %w", err)
+	}
+
+	if err := requestValidator.Struct(dest); err != nil {
+		return fmt.Errorf("request validation error: %w", err)
+	}
+	return nil
+}
+---
+
+[app/transport/http/response/]
+app/transport/http/response/handler.go
+---
+package app_http_response
+
+import (
+	app_errors "codeshare/internal/app/errors"
+	app_logger "codeshare/internal/app/logger"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+)
+
+type HTTPResponseHandler struct {
+	log *app_logger.Logger
+	rw  http.ResponseWriter
+}
+
+func NewHTTPResponseHandler(log *app_logger.Logger, rw http.ResponseWriter) *HTTPResponseHandler {
+	return &HTTPResponseHandler{
+		log: log,
+		rw:  rw,
+	}
+}
+
+func (h *HTTPResponseHandler) ErrorResponse(err error, msg string) {
+	var (
+		statusCode int
+	)
+
+	switch {
+	case errors.Is(err, app_errors.ErrInvalidArgument):
+		statusCode = http.StatusBadRequest
+		h.log.WithError(err).Warn(msg)
+
+	case errors.Is(err, app_errors.ErrNotFound):
+		statusCode = http.StatusNotFound
+		h.log.WithError(err).Debug(msg)
+
+	case errors.Is(err, app_errors.ErrConflict):
+		statusCode = http.StatusConflict
+		h.log.WithError(err).Warn(msg)
+
+	case errors.Is(err, app_errors.ErrUnauthorized):
+		statusCode = http.StatusUnauthorized
+		h.log.WithError(err).Warn(msg)
+
+	case errors.Is(err, app_errors.ErrInvalidCredentials):
+		statusCode = http.StatusUnauthorized
+		h.log.WithError(err).Warn(msg)
+
+	default:
+		statusCode = http.StatusInternalServerError
+		h.log.WithError(err).Error(msg)
+	}
+
+	h.rw.WriteHeader(statusCode)
+	response := map[string]string{
+		"message": msg,
+		"error":   err.Error(),
+	}
+
+	if err := json.NewEncoder(h.rw).Encode(response); err != nil {
+		h.log.WithError(err).Error("write http response")
+	}
+}
+
+func (h *HTTPResponseHandler) PanicResponse(p any, msg string) {
+	statusCode := http.StatusInternalServerError
+	err := fmt.Errorf("unexpected panic: %v", p)
+	h.log.WithError(err).Error(msg)
+	h.rw.WriteHeader(statusCode)
+
+	response := map[string]string{
+		"message": msg,
+		"error":   err.Error(),
+	}
+
+	if err := json.NewEncoder(h.rw).Encode(response); err != nil {
+		h.log.WithError(err).Error("write http response")
+	}
+}
+
+func (h *HTTPResponseHandler) JSONResponse(
+	responseBody any,
+	statusCode int,
+) {
+	h.rw.WriteHeader(statusCode)
+
+	if err := json.NewEncoder(h.rw).Encode(responseBody); err != nil {
+		h.log.WithError(err).Error("write HTTP response")
+	}
+}
+---
+
+app/transport/http/response/writer.go
+---
+package app_http_response
+
+import "net/http"
+
+var (
+	StatusCodeUninitialized = -1
+)
+
+type ResponseWriter struct {
+	http.ResponseWriter
+	statusCode int
+}
+
+func NewResponseWriter(w http.ResponseWriter) *ResponseWriter {
+	return &ResponseWriter{
+		ResponseWriter: w,
+		statusCode:     StatusCodeUninitialized,
+	}
+}
+
+func (rw *ResponseWriter) WriteHeader(statusCode int) {
+	rw.ResponseWriter.WriteHeader(statusCode)
+	rw.statusCode = statusCode
+}
+
+func (rw *ResponseWriter) GetStatusCodeOrPanic() int {
+	if rw.statusCode == StatusCodeUninitialized {
+		panic("no status code set")
+	}
+
+	return rw.statusCode
+}
+---
+
+[app/transport/http/server/]
+app/transport/http/server/config.go
+---
+package app_http_server
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/kelseyhightower/envconfig"
+)
+
+type Config struct {
+	Addr            string        `envconfig:"HTTP_ADDR" required:"true"`
+	ShutdownTimeout time.Duration `envconfig:"HTTP_SHUTDOWN_TIMEOUT" required:"true"`
+}
+
+func NewConfig() (Config, error) {
+	var config Config
+
+	if err := envconfig.Process("HTTP", &config); err != nil {
+		return Config{}, fmt.Errorf("process envconfig: %w", err)
+	}
+
+	return config, nil
+}
+
+func NewConfigMust() Config {
+	config, err := NewConfig()
+	if err != nil {
+		err = fmt.Errorf("get http server config: %w", err)
+		panic(err)
+	}
+
+	return config
+}
+---
+
+app/transport/http/server/route.go
+---
+package app_http_server
+
+import "net/http"
+
+type Route struct {
+	Method  string
+	Path    string
+	Handler http.HandlerFunc
+}
+
+func NewRoute(
+	method string,
+	path string,
+	handler http.HandlerFunc,
+) Route {
+	return Route{
+		Method:  method,
+		Path:    path,
+		Handler: handler,
+	}
+}
+---
+
+app/transport/http/server/router.go
+---
+package app_http_server
+
+import (
+	"fmt"
+	"net/http"
+)
+
+type ApiVersion string
+
+var ApiVersion1 = ApiVersion("v1")
+
+type APIVersionRouter struct {
+	*http.ServeMux 
+	apiVersion     ApiVersion
+}
+
+func NewAPIVersionRouter(apiVersion ApiVersion) *APIVersionRouter {
+	return &APIVersionRouter{
+		ServeMux:   http.NewServeMux(),
+		apiVersion: apiVersion,
+	}
+}
+
+func (r *APIVersionRouter) Use(middleware func(http.Handler) http.Handler) {
+	original := r.ServeMux
+	r.ServeMux = http.NewServeMux()
+	
+	r.ServeMux.Handle("/", middleware(original))
+}
+
+func (r *APIVersionRouter) RegisterRouter(routes ...Route) {
+	for _, route := range routes {
+		pattern := fmt.Sprintf("%s %s", route.Method, route.Path)
+		r.Handle(pattern, route.Handler)
+	}
+}
+---
+
+app/transport/http/server/server.go
+---
+package app_http_server
+
+import (
+	app_logger "codeshare/internal/app/logger"
+	app_http_middleware "codeshare/internal/app/transport/http/middleware"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+)
+
+type HTTPServer struct {
+	mux        *http.ServeMux
+	config     Config
+	log        *app_logger.Logger
+	middleware []app_http_middleware.Middleware
+}
+
+func NewHTTPServer(
+	conf Config,
+	log *app_logger.Logger,
+	middleware ...app_http_middleware.Middleware,
+) *HTTPServer {
+	return &HTTPServer{
+		mux:        http.NewServeMux(),
+		config:     conf,
+		log:        log,
+		middleware: middleware,
+	}
+}
+
+func (h *HTTPServer) RegisterAPIRouter(routers ...*APIVersionRouter) {
+	for _, router := range routers {
+		prefix := "/api/" + string(router.apiVersion)
+
+		h.mux.Handle(
+			prefix+"/",
+			http.StripPrefix(prefix, router),
+		)
+	}
+}
+
+func (h *HTTPServer) Run(ctx context.Context) error {
+	mux := app_http_middleware.ChainMiddleware(h.mux, h.middleware...)
+
+	server := &http.Server{
+		Addr:    h.config.Addr,
+		Handler: mux,
+	}
+	ch := make(chan error, 1)
+	go func() {
+		defer close(ch)
+
+		h.log.Warn("Start HTTP Server ", fmt.Sprintf("addr %v", h.config.Addr))
+		err := server.ListenAndServe()
+		if !errors.Is(err, http.ErrServerClosed) {
+			ch <- err
+		}
+	}()
+
+	select {
+	case err := <-ch:
+		if err != nil {
+			return fmt.Errorf("listen and server http: %w", err)
+		}
+	case <-ctx.Done():
+		h.log.Warn("shutdown http server ... ")
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			h.config.ShutdownTimeout,
+		)
+		defer cancel()
+
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			_ = server.Close()
+			return fmt.Errorf("shutdown http server: %w", err)
+		}
+
+		h.log.Warn("HTTP server stopped ")
+	}
+
+	return nil
+}
+---
+
+[features/]
+[features/comments/]
+[features/comments/repository/]
+features/comments/repository/common.go
+---
+package comments_repository
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+func (r *CommentsRepository) Create(ctx context.Context, comment domain.CreateComment) (domain.Comment, error) {
+	query := `
+		INSERT INTO review_comment (
+			review_patch_id,
+			author_id,
+			hunk_index,
+			line_index,
+			text
+		)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, created_at, updated_at
+	`
+
+	var created domain.Comment
+	err := r.db.QueryRowContext(
+		ctx,
+		query,
+		comment.ReviewPatchID,
+		comment.AuthorID,
+		comment.HunkIndex,
+		comment.LineIndex,
+		comment.Text,
+	).Scan(
+		&created.ID,
+		&created.CreatedAt,
+		&created.UpdatedAt,
+	)
+
+	if err != nil {
+		return domain.Comment{}, fmt.Errorf("failed to create comment: %w", err)
+	}
+
+	created.ReviewPatchID = comment.ReviewPatchID
+	created.AuthorID = comment.AuthorID
+	created.HunkIndex = comment.HunkIndex
+	created.LineIndex = comment.LineIndex
+	created.Text = comment.Text
+
+	return created, nil
+}
+
+func (r *CommentsRepository) GetByReviewPatchID(ctx context.Context, reviewPatchID int64) ([]domain.Comment, error) {
+	query := `
+		SELECT 
+			id,
+			review_patch_id,
+			author_id,
+			hunk_index,
+			line_index,
+			text,
+			created_at,
+			updated_at
+		FROM review_comment
+		WHERE review_patch_id = $1
+		ORDER BY created_at ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, reviewPatchID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query comments: %w", err)
+	}
+	defer rows.Close()
+
+	var comments []domain.Comment
+	for rows.Next() {
+		var comment domain.Comment
+		err := rows.Scan(
+			&comment.ID,
+			&comment.ReviewPatchID,
+			&comment.AuthorID,
+			&comment.HunkIndex,
+			&comment.LineIndex,
+			&comment.Text,
+			&comment.CreatedAt,
+			&comment.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan comment: %w", err)
+		}
+		comments = append(comments, comment)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows iteration error: %w", err)
+	}
+
+	return comments, nil
+}
+
+func (r *CommentsRepository) GetByReviewID(ctx context.Context, reviewID int64) ([]domain.Comment, error) {
+	query := `
+		SELECT 
+			c.id,
+			c.review_patch_id,
+			c.author_id,
+			c.hunk_index,
+			c.line_index,
+			c.text,
+			c.created_at,
+			c.updated_at
+		FROM review_comment c
+		INNER JOIN review_patch rp ON rp.id = c.review_patch_id
+		WHERE rp.review_request_id = $1
+		ORDER BY c.created_at ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, reviewID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query comments: %w", err)
+	}
+	defer rows.Close()
+
+	var comments []domain.Comment
+	for rows.Next() {
+		var comment domain.Comment
+		err := rows.Scan(
+			&comment.ID,
+			&comment.ReviewPatchID,
+			&comment.AuthorID,
+			&comment.HunkIndex,
+			&comment.LineIndex,
+			&comment.Text,
+			&comment.CreatedAt,
+			&comment.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan comment: %w", err)
+		}
+		comments = append(comments, comment)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows iteration error: %w", err)
+	}
+
+	return comments, nil
+}
+
+func (r *CommentsRepository) Update(ctx context.Context, id int64, text string) error {
+	query := `
+		UPDATE review_comment
+		SET text = $1, updated_at = NOW()
+		WHERE id = $2
+	`
+
+	result, err := r.db.ExecContext(ctx, query, text, id)
+	if err != nil {
+		return fmt.Errorf("failed to update comment: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return app_errors.ErrNotFound
+	}
+
+	return nil
+}
+
+func (r *CommentsRepository) Delete(ctx context.Context, id int64) error {
+	query := `DELETE FROM review_comment WHERE id = $1`
+
+	result, err := r.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete comment: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return app_errors.ErrNotFound
+	}
+
+	return nil
+}
+
+func (r *CommentsRepository) GetAuthorID(ctx context.Context, commentID int64) (int64, error) {
+	query := `SELECT author_id FROM review_comment WHERE id = $1`
+
+	var authorID int64
+	err := r.db.QueryRowContext(ctx, query, commentID).Scan(&authorID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, app_errors.ErrNotFound
+		}
+		return 0, fmt.Errorf("failed to get author_id: %w", err)
+	}
+
+	return authorID, nil
+}
+
+func (r *CommentsRepository) GetCommentWithUser(ctx context.Context, commentID int64) (domain.CommentResponse, error) {
+	query := `
+		SELECT 
+			c.id,
+			c.review_patch_id,
+			c.author_id,
+			u.email,
+			c.hunk_index,
+			c.line_index,
+			c.text,
+			c.created_at,
+			c.updated_at
+		FROM review_comment c
+		JOIN "user" u ON u.id = c.author_id
+		WHERE c.id = $1
+	`
+
+	var response domain.CommentResponse
+	err := r.db.QueryRowContext(ctx, query, commentID).Scan(
+		&response.ID,
+		&response.ReviewPatchID,
+		&response.AuthorID,
+		&response.AuthorEmail,
+		&response.HunkIndex,
+		&response.LineIndex,
+		&response.Text,
+		&response.CreatedAt,
+		&response.UpdatedAt,
+	)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.CommentResponse{}, app_errors.ErrNotFound
+		}
+		return domain.CommentResponse{}, fmt.Errorf("failed to get comment with user: %w", err)
+	}
+
+	return response, nil
+}---
+
+features/comments/repository/storage.go
+---
+package comments_repository
+
+import "database/sql"
+
+type CommentsRepository struct {
+	db *sql.DB
+}
+
+func NewCommentsRepository(db *sql.DB) *CommentsRepository {
+	return &CommentsRepository{
+		db: db,
+	}
+}---
+
+[features/comments/service/]
+features/comments/service/service.go
+---
+package comments_service
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	comments_repository "codeshare/internal/features/comments/repository"
+	users_repository_postgres "codeshare/internal/features/users/repository/postgres"
+	"context"
+	"fmt"
+)
+
+type CommentsService struct {
+	repo      *comments_repository.CommentsRepository
+	userRepo  *users_repository_postgres.UsersRepository
+}
+
+func NewCommentsService(
+	repo *comments_repository.CommentsRepository,
+	userRepo *users_repository_postgres.UsersRepository,
+) *CommentsService {
+	return &CommentsService{
+		repo:     repo,
+		userRepo: userRepo,
+	}
+}
+
+func (s *CommentsService) CreateComment(ctx context.Context, req domain.CreateComment) (domain.CommentResponse, error) {
+	comment, err := s.repo.Create(ctx, req)
+	if err != nil {
+		return domain.CommentResponse{}, fmt.Errorf("create comment: %w", err)
+	}
+
+	user, err := s.userRepo.GetUserByID(ctx, int(comment.AuthorID))
+	if err != nil {
+		return domain.CommentResponse{}, fmt.Errorf("get user: %w", err)
+	}
+
+	return domain.CommentResponse{
+		ID:            comment.ID,
+		ReviewPatchID: comment.ReviewPatchID,
+		AuthorID:      comment.AuthorID,
+		AuthorEmail:   user.Email,
+		HunkIndex:     comment.HunkIndex,
+		LineIndex:     comment.LineIndex,
+		Text:          comment.Text,
+		CreatedAt:     comment.CreatedAt,
+		UpdatedAt:     comment.UpdatedAt,
+	}, nil
+}
+
+func (s *CommentsService) GetCommentsByReviewID(ctx context.Context, reviewID int64) ([]domain.CommentResponse, error) {
+	comments, err := s.repo.GetByReviewID(ctx, reviewID)
+	if err != nil {
+		return nil, fmt.Errorf("get comments by review id: %w", err)
+	}
+
+	responses := make([]domain.CommentResponse, 0, len(comments))
+	for _, comment := range comments {
+		user, err := s.userRepo.GetUserByID(ctx, int(comment.AuthorID))
+		if err != nil {
+			continue // или можно вернуть ошибку, но лучше пропустить комментарий без автора
+		}
+
+		responses = append(responses, domain.CommentResponse{
+			ID:            comment.ID,
+			ReviewPatchID: comment.ReviewPatchID,
+			AuthorID:      comment.AuthorID,
+			AuthorEmail:   user.Email,
+			HunkIndex:     comment.HunkIndex,
+			LineIndex:     comment.LineIndex,
+			Text:          comment.Text,
+			CreatedAt:     comment.CreatedAt,
+			UpdatedAt:     comment.UpdatedAt,
+		})
+	}
+
+	return responses, nil
+}
+
+func (s *CommentsService) GetCommentsByReviewPatchID(ctx context.Context, reviewPatchID int64) ([]domain.CommentResponse, error) {
+	comments, err := s.repo.GetByReviewPatchID(ctx, reviewPatchID)
+	if err != nil {
+		return nil, fmt.Errorf("get comments by review patch id: %w", err)
+	}
+
+	responses := make([]domain.CommentResponse, 0, len(comments))
+	for _, comment := range comments {
+		user, err := s.userRepo.GetUserByID(ctx, int(comment.AuthorID))
+		if err != nil {
+			continue
+		}
+
+		responses = append(responses, domain.CommentResponse{
+			ID:            comment.ID,
+			ReviewPatchID: comment.ReviewPatchID,
+			AuthorID:      comment.AuthorID,
+			AuthorEmail:   user.Email,
+			HunkIndex:     comment.HunkIndex,
+			LineIndex:     comment.LineIndex,
+			Text:          comment.Text,
+			CreatedAt:     comment.CreatedAt,
+			UpdatedAt:     comment.UpdatedAt,
+		})
+	}
+
+	return responses, nil
+}
+
+func (s *CommentsService) UpdateComment(ctx context.Context, userID int64, req domain.UpdateComment) error {
+	authorID, err := s.repo.GetAuthorID(ctx, req.ID)
+	if err != nil {
+		return fmt.Errorf("get author id: %w", err)
+	}
+
+	if authorID != userID {
+		return app_errors.ErrUnauthorized
+	}
+
+	if err := s.repo.Update(ctx, req.ID, req.Text); err != nil {
+		return fmt.Errorf("update comment: %w", err)
+	}
+
+	return nil
+}
+
+func (s *CommentsService) DeleteComment(ctx context.Context, userID int64, commentID int64) error {
+	authorID, err := s.repo.GetAuthorID(ctx, commentID)
+	if err != nil {
+		return fmt.Errorf("get author id: %w", err)
+	}
+
+	if authorID != userID {
+		return app_errors.ErrUnauthorized
+	}
+
+	if err := s.repo.Delete(ctx, commentID); err != nil {
+		return fmt.Errorf("delete comment: %w", err)
+	}
+
+	return nil
+}---
+
+[features/comments/transport/]
+features/comments/transport/common.go
+---
+package comments_transport
+
+import (
+	"codeshare/internal/app/auth"
+	"codeshare/internal/app/domain"
+	app_logger "codeshare/internal/app/logger"
+	app_http_request "codeshare/internal/app/transport/http/request"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	app_http_server "codeshare/internal/app/transport/http/server"
+	"context"
+	"net/http"
+	"strconv"
+)
+
+type CommentsService interface {
+	CreateComment(ctx context.Context, req domain.CreateComment) (domain.CommentResponse, error)
+	GetCommentsByReviewID(ctx context.Context, reviewID int64) ([]domain.CommentResponse, error)
+	GetCommentsByReviewPatchID(ctx context.Context, reviewPatchID int64) ([]domain.CommentResponse, error)
+	UpdateComment(ctx context.Context, userID int64, req domain.UpdateComment) error
+	DeleteComment(ctx context.Context, userID int64, commentID int64) error
+}
+
+type CommentsHTTPHandler struct {
+	service CommentsService
+}
+
+func NewCommentsHTTPHandler(service CommentsService) *CommentsHTTPHandler {
+	return &CommentsHTTPHandler{
+		service: service,
+	}
+}
+
+func (h *CommentsHTTPHandler) Routes() []app_http_server.Route {
+	return []app_http_server.Route{
+		{
+			Method:  http.MethodPost,
+			Path:    "/comment",
+			Handler: h.CreateComment, // без withAuth
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/comments/review/{reviewId}",
+			Handler: h.GetCommentsByReviewID, // без withAuth
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/comments/patch/{reviewPatchId}",
+			Handler: h.GetCommentsByReviewPatchID, // без withAuth
+		},
+		{
+			Method:  http.MethodPatch,
+			Path:    "/comment/{commentId}",
+			Handler: h.UpdateComment, // без withAuth
+		},
+		{
+			Method:  http.MethodDelete,
+			Path:    "/comment/{commentId}",
+			Handler: h.DeleteComment, // без withAuth
+		},
+	}
+}
+
+type CreateCommentRequest struct {
+	ReviewPatchID int64  `json:"reviewPatchId" validate:"required"`
+	HunkIndex     int    `json:"hunkIndex" validate:"required,gte=0"`
+	LineIndex     int    `json:"lineIndex" validate:"required,gte=0"`
+	Text          string `json:"text" validate:"required,min=1,max=10000"`
+}
+
+func (h *CommentsHTTPHandler) CreateComment(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "unauthorized")
+		return
+	}
+
+	var req CreateCommentRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &req); err != nil {
+		responseHandler.ErrorResponse(err, "invalid request")
+		return
+	}
+
+	domainReq := domain.CreateComment{
+		ReviewPatchID: req.ReviewPatchID,
+		AuthorID:      int64(userID),
+		HunkIndex:     req.HunkIndex,
+		LineIndex:     req.LineIndex,
+		Text:          req.Text,
+	}
+
+	comment, err := h.service.CreateComment(ctx, domainReq)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to create comment")
+		return
+	}
+
+	responseHandler.JSONResponse(comment, http.StatusCreated)
+}
+
+func (h *CommentsHTTPHandler) GetCommentsByReviewID(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	reviewID, err := strconv.ParseInt(r.PathValue("reviewId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "invalid review id")
+		return
+	}
+
+	comments, err := h.service.GetCommentsByReviewID(ctx, reviewID)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get comments")
+		return
+	}
+
+	responseHandler.JSONResponse(comments, http.StatusOK)
+}
+
+func (h *CommentsHTTPHandler) GetCommentsByReviewPatchID(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	reviewPatchID, err := strconv.ParseInt(r.PathValue("reviewPatchId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "invalid review patch id")
+		return
+	}
+
+	comments, err := h.service.GetCommentsByReviewPatchID(ctx, reviewPatchID)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get comments")
+		return
+	}
+
+	responseHandler.JSONResponse(comments, http.StatusOK)
+}
+
+type UpdateCommentRequest struct {
+	Text string `json:"text" validate:"required,min=1,max=10000"`
+}
+
+func (h *CommentsHTTPHandler) UpdateComment(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "unauthorized")
+		return
+	}
+
+	commentID, err := strconv.ParseInt(r.PathValue("commentId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "invalid comment id")
+		return
+	}
+
+	var req UpdateCommentRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &req); err != nil {
+		responseHandler.ErrorResponse(err, "invalid request")
+		return
+	}
+
+	domainReq := domain.UpdateComment{
+		ID:   commentID,
+		Text: req.Text,
+	}
+
+	if err := h.service.UpdateComment(ctx, int64(userID), domainReq); err != nil {
+		responseHandler.ErrorResponse(err, "failed to update comment")
+		return
+	}
+
+	responseHandler.JSONResponse("Comment updated", http.StatusOK)
+}
+
+func (h *CommentsHTTPHandler) DeleteComment(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "unauthorized")
+		return
+	}
+
+	commentID, err := strconv.ParseInt(r.PathValue("commentId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "invalid comment id")
+		return
+	}
+
+	if err := h.service.DeleteComment(ctx, int64(userID), commentID); err != nil {
+		responseHandler.ErrorResponse(err, "failed to delete comment")
+		return
+	}
+
+	responseHandler.JSONResponse("Comment deleted", http.StatusOK)
+}---
+
+[features/patches/]
+[features/patches/infrastructure/]
+features/patches/infrastructure/get_file.go
+---
+package patches_infra_pijul
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+
+	"codeshare/internal/app/domain"
+)
+
+func (p *Pijul) GetFile(
+	ctx context.Context,
+	repository domain.Repository,
+	file string,
+) (string, error) {
+
+	filePath := filepath.Join(
+		repository.CacheName,
+		file,
+	)
+
+	fmt.Println(filePath)
+
+	cmd := exec.CommandContext(
+		ctx,
+		"cat",
+		"-n",
+		filePath,
+	)
+	cmd.Dir = p.cacheDir
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf(
+			"file reading: %w\n%s",
+			err,
+			string(output),
+		)
+	}
+
+	return string(output), nil
+}
+---
+
+features/patches/infrastructure/get_patch.go
+---
+package patches_infra_pijul
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+
+	"codeshare/internal/app/domain"
+)
+
+func (p *Pijul) GetPatch(
+	ctx context.Context,
+	repository domain.Repository,
+	patchHash string,
+) (domain.PatchDetails, error) {
+
+	repositoryPath := filepath.Join(
+		p.cacheDir,
+		repository.CacheName,
+	)
+
+	cmd := exec.CommandContext(
+		ctx,
+		"pijul",
+		"change",
+		patchHash,
+	)
+
+	cmd.Dir = repositoryPath
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return domain.PatchDetails{}, fmt.Errorf(
+			"change: %w\n%s",
+			err,
+			string(output),
+		)
+
+	}
+
+	return parsePatch(
+		patchHash,
+		string(output),
+	)
+}
+---
+
+features/patches/infrastructure/get_patches.go
+---
+package patches_infra_pijul
+
+import (
+	"context"
+	"encoding/json"
+	"os/exec"
+	"path/filepath"
+
+	"codeshare/internal/app/domain"
+)
+
+func (p *Pijul) GetPatches(
+	ctx context.Context,
+	repository domain.Repository,
+) ([]domain.Patch, error) {
+
+	repositoryPath := filepath.Join(
+		p.cacheDir,
+		repository.CacheName,
+	)
+
+	cmd := exec.CommandContext(
+		ctx,
+		"pijul",
+		"log",
+		"--output-format",
+		"json",
+	)
+
+	cmd.Dir = repositoryPath
+
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+
+	var raw []domain.Patch
+
+	if err := json.Unmarshal(output, &raw); err != nil {
+		return nil, err
+	}
+
+	patches := make([]domain.Patch, 0, len(raw))
+
+	for _, patch := range raw {
+
+		patches = append(
+			patches,
+			domain.Patch{
+				Hash:    patch.Hash,
+				Authors: patch.Authors,
+				Message: patch.Message,
+			},
+		)
+
+	}
+
+	return patches, nil
+}
+---
+
+features/patches/infrastructure/pijul.go
+---
+package patches_infra_pijul
+
+type Pijul struct {
+	cacheDir string
+}
+
+func NewPijul(cacheDir string) *Pijul {
+	return &Pijul{
+		cacheDir: cacheDir,
+	}
+}
+---
+
+features/patches/infrastructure/utils.go
+---
+package patches_infra_pijul
+
+import (
+	"bufio"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"codeshare/internal/app/domain"
+)
+
+var (
+	replacementRegexp = regexp.MustCompile(
+		`^\d+\.\s+([A-Za-z]+)\s+in\s+"([^"]+)":(\d+)`,
+	)
+
+	movedRegexp = regexp.MustCompile(
+		`^\d+\.\s+Moved:\s+"([^"]+)"\s+"([^"]+)"`,
+	)
+
+	anyHunkRegexp = regexp.MustCompile(
+		`^\d+\.\s+`,
+	)
+)
+
+func parsePatch(hash, change string) (domain.PatchDetails, error) {
+	patch := domain.PatchDetails{
+		Hash: hash,
+	}
+
+	var (
+		currentFile *domain.PatchFile
+		currentHunk *domain.PatchHunk
+	)
+
+	scanner := bufio.NewScanner(strings.NewReader(change))
+
+	for scanner.Scan() {
+		line := scanner.Text()
+
+		file, hunk := parseHeader(line)
+		if file != nil {
+			currentFile = findFile(&patch, file)
+
+			currentFile.Operation = file.Operation
+			currentFile.IsDirectory = file.IsDirectory
+
+			currentFile.Hunks = append(currentFile.Hunks, *hunk)
+			currentHunk = &currentFile.Hunks[len(currentFile.Hunks)-1]
+
+			continue
+		}
+
+		if currentHunk == nil {
+			continue
+		}
+
+		if skipLine(line) {
+			continue
+		}
+
+		appendPatchLine(currentHunk, line)
+	}
+
+	if err := scanner.Err(); err != nil {
+		return domain.PatchDetails{}, err
+	}
+
+	if len(patch.Files) == 0 {
+		return domain.PatchDetails{}, fmt.Errorf("no files found")
+	}
+
+	return patch, nil
+}
+
+func parseHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
+	if file, hunk := parseModernHeader(line); file != nil {
+		return file, hunk
+	}
+
+	if file, hunk := parseLegacyHeader(line); file != nil {
+		return file, hunk
+	}
+
+	return nil, nil
+}
+
+func findFile(
+	patch *domain.PatchDetails,
+	file *domain.PatchFile,
+) *domain.PatchFile {
+
+	for i := range patch.Files {
+		if patch.Files[i].Path == file.Path {
+			return &patch.Files[i]
+		}
+	}
+
+	patch.Files = append(patch.Files, *file)
+
+	return &patch.Files[len(patch.Files)-1]
+}
+
+func parseModernHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
+	var operation string
+
+	switch {
+	case strings.Contains(line, "File addition:"):
+		operation = "addition"
+	case strings.Contains(line, "File deletion:"):
+		operation = "deletion"
+	case strings.Contains(line, "File replacement:"):
+		operation = "replacement"
+	default:
+		return nil, nil
+	}
+
+	parts := strings.Split(line, `"`)
+
+	if len(parts) < 2 {
+		return nil, nil
+	}
+
+	path := parts[1]
+
+	if len(parts) >= 4 && parts[3] != "" {
+		path = filepath.Join(parts[3], path)
+	}
+
+	return &domain.PatchFile{
+			Path:        path,
+			Operation:   operation,
+			IsDirectory: strings.Contains(line, "+dx"),
+		}, &domain.PatchHunk{
+			Line: 1,
+		}
+}
+
+func parseLegacyHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
+	if m := replacementRegexp.FindStringSubmatch(line); m != nil {
+		lineNumber, _ := strconv.Atoi(m[3])
+
+		return &domain.PatchFile{
+				Path:      m[2],
+				Operation: strings.ToLower(m[1]),
+			}, &domain.PatchHunk{
+				Line: lineNumber,
+			}
+	}
+
+	if m := movedRegexp.FindStringSubmatch(line); m != nil {
+		oldPath := m[1]
+		newPath := m[2]
+
+		if !strings.Contains(newPath, "/") {
+			newPath = filepath.Join(filepath.Dir(oldPath), newPath)
+		}
+
+		return &domain.PatchFile{
+				Path:      newPath,
+				Operation: "moved",
+			}, &domain.PatchHunk{
+				Lines: []domain.PatchLine{
+					{
+						Type: "move",
+						Text: oldPath + " -> " + newPath,
+					},
+				},
+			}
+	}
+
+	return nil, nil
+}
+
+func skipLine(line string) bool {
+	switch {
+	case line == "":
+		return true
+	case strings.HasPrefix(line, "B:"):
+		return true
+	case strings.HasPrefix(line, "BF:"):
+		return true
+	case strings.HasPrefix(line, "up "):
+		return true
+	case strings.HasPrefix(line, "  up "):
+		return true
+	case strings.HasPrefix(line, "down "):
+		return true
+	case strings.Contains(line, " new "):
+		return true
+	case strings.HasPrefix(line, "+dx"):
+		return true
+	case strings.HasPrefix(line, "+fx"):
+		return true
+	}
+
+	return false
+}
+
+func appendPatchLine(hunk *domain.PatchHunk, line string) {
+	patchLine := domain.PatchLine{
+		Type: " ",
+		Text: line,
+	}
+
+	switch {
+	case strings.HasPrefix(line, "-"):
+		patchLine.Type = "-"
+		patchLine.Text = strings.TrimPrefix(line, "- ")
+
+	case strings.HasPrefix(line, "+"):
+		patchLine.Type = "+"
+		patchLine.Text = strings.TrimPrefix(line, "+ ")
+	}
+
+	hunk.Lines = append(hunk.Lines, patchLine)
+}---
+
+[features/patches/repository/]
+features/patches/repository/common.go
+---
+package patches_repository
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"database/sql"
+	"errors"
+)
+
+func (pr *Repository) GetRepositoryByID(ctx context.Context, id int64) (domain.Repository, error) {
+	query := `
+		SELECT id, url, cache_name, owner_name
+		FROM repository
+		WHERE id = $1
+	`
+
+	var repo domain.Repository
+	err := pr.db.QueryRowContext(ctx, query, id).Scan(
+		&repo.ID,
+		&repo.URL,
+		&repo.CacheName,
+		&repo.OwnerName,
+	)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.Repository{}, app_errors.ErrNotFound
+		}
+		return domain.Repository{}, err
+	}
+
+	return repo, nil
+}
+---
+
+features/patches/repository/storage.go
+---
+package patches_repository
+
+import "database/sql"
+
+type Repository struct {
+	db *sql.DB
+}
+
+func NewProjectsRepository(db *sql.DB) *Repository {
+	return &Repository{
+		db: db,
+	}
+}
+---
+
+[features/patches/service/]
+features/patches/service/common.go
+---
+package patches_service
+
+import (
+	"context"
+	"fmt"
+
+	"codeshare/internal/app/domain"
+)
+
+type RepositoryReader interface {
+	GetRepositoryByID(ctx context.Context, id int64) (domain.Repository, error)
+}
+
+type Service struct {
+	repositoryReader RepositoryReader
+	commander        domain.Pijul
+}
+
+func NewService(
+	repositoryReader RepositoryReader,
+	commander domain.Pijul,
+) *Service {
+	return &Service{
+		repositoryReader: repositoryReader,
+		commander:        commander,
+	}
+}
+
+func (s *Service) GetPatches(
+	ctx context.Context,
+	repositoryID int64,
+) ([]domain.Patch, error) {
+
+	repository, err := s.repositoryReader.GetRepositoryByID(ctx, repositoryID)
+	if err != nil {
+		return nil, fmt.Errorf("get repository: %w", err)
+	}
+
+	patches, err := s.commander.GetPatches(ctx, repository)
+	if err != nil {
+		return nil, fmt.Errorf("get patches: %w", err)
+	}
+
+	return patches, nil
+}
+
+func (s *Service) GetPatch(
+	ctx context.Context,
+	repositoryID int64,
+	patchHash string,
+) (domain.PatchDetails, error) {
+
+	repository, err := s.repositoryReader.GetRepositoryByID(
+		ctx,
+		repositoryID,
+	)
+	if err != nil {
+		return domain.PatchDetails{}, err
+	}
+
+	return s.commander.GetPatch(
+		ctx,
+		repository,
+		patchHash,
+	)
+}
+
+func (s *Service) GetFile(
+	ctx context.Context,
+	repositoryID int64,
+	file string,
+) (string, error) {
+
+	repository, err := s.repositoryReader.GetRepositoryByID(
+		ctx,
+		repositoryID,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	return s.commander.GetFile(
+		ctx,
+		repository,
+		file,
+	)
+}
+
+// func (s *Service) GetPatchChunk(
+// 	ctx context.Context,
+// 	repositoryID int64,
+// 	patchHash string,
+// 	page int,
+// 	pageSize int,
+// ) (domain.ChunkedPatchDetails, error) {
+	
+// 	repository, err := s.repositoryReader.GetRepositoryByID(ctx, repositoryID)
+// 	if err != nil {
+// 		return domain.ChunkedPatchDetails{}, err
+// 	}
+
+// 	if pageSize <= 0 || pageSize > 100 {
+// 		pageSize = 10
+// 	}
+
+// 	return s.commander.GetPatchChunk(
+// 		ctx,
+// 		repository,
+// 		patchHash,
+// 		page,
+// 		pageSize,
+// 	)
+// }---
+
+[features/patches/transport/]
+features/patches/transport/common.go
+---
+package patches_transport
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+
+	"codeshare/internal/app/domain"
+	app_logger "codeshare/internal/app/logger"
+	app_response "codeshare/internal/app/transport/http/response"
+	app_http_server "codeshare/internal/app/transport/http/server"
+)
+
+type PatchesService interface {
+	GetPatches(
+		ctx context.Context,
+		repositoryID int64,
+	) ([]domain.Patch, error)
+	// GetPatchChunk(ctx context.Context, repositoryID int64, patchHash string, page, pageSize int) (domain.ChunkedPatchDetails, error)
+	GetPatch(ctx context.Context, repositoryID int64, patchHash string) (domain.PatchDetails, error)
+	GetFile(ctx context.Context, repositoryID int64, file string) (string, error)
+}
+
+type PatchesHTTPHandler struct {
+	log     *app_logger.Logger
+	service PatchesService
+}
+
+func NewPatchesHTTPHandler(
+	log *app_logger.Logger,
+	service PatchesService,
+) *PatchesHTTPHandler {
+	return &PatchesHTTPHandler{
+		log:     log,
+		service: service,
+	}
+}
+
+func (h *PatchesHTTPHandler) Routes() []app_http_server.Route {
+	return []app_http_server.Route{
+		{
+			Method:  http.MethodGet,
+			Path:    "/repository/patches/{repositoryId}",
+			Handler: h.GetPatches,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/repository/patches/{repositoryId}/{patchHash}",
+			Handler: h.GetPatch,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/file/{file}/repository/{repositoryId}",
+			Handler: h.GetFile,
+		},
+		// 		{
+		// 	Method:  http.MethodGet,
+		// 	Path:    "/repository/patches/{repositoryId}/{patchHash}/chunk",
+		// 	Handler: h.GetPatchChunk,
+		// },
+	}
+}
+
+type PatchResponse struct {
+	Hash      string   `json:"hash"`
+	Authors   []string `json:"authors"`
+	Message   string   `json:"message"`
+	Timestamp string   `json:"timestamp,omitempty"`
+}
+
+func (h *PatchesHTTPHandler) GetPatches(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response := app_response.NewHTTPResponseHandler(
+		h.log,
+		w,
+	)
+
+	repositoryID, err := strconv.ParseInt(
+		r.PathValue("repositoryId"),
+		10,
+		64,
+	)
+	if err != nil {
+		response.ErrorResponse(err, "invalid repository id")
+		return
+	}
+
+	patches, err := h.service.GetPatches(
+		r.Context(),
+		repositoryID,
+	)
+	if err != nil {
+		response.ErrorResponse(err, "failed to get repository patches")
+		return
+	}
+
+	result := make([]PatchResponse, 0, len(patches))
+
+	for _, patch := range patches {
+		result = append(result, PatchResponse{
+			Hash:      patch.Hash,
+			Authors:   patch.Authors,
+			Message:   patch.Message,
+			Timestamp: patch.Timestamp.String(),
+		})
+	}
+
+	response.JSONResponse(
+		result,
+		http.StatusOK,
+	)
+}
+
+func (h *PatchesHTTPHandler) GetPatch(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response := app_response.NewHTTPResponseHandler(
+		h.log,
+		w,
+	)
+
+	repositoryID, err := strconv.ParseInt(
+		r.PathValue("repositoryId"),
+		10,
+		64,
+	)
+	if err != nil {
+		response.ErrorResponse(err, "invalid repository id")
+		return
+	}
+
+	patchHash := r.PathValue("patchHash")
+
+	result, err := h.service.GetPatch(
+		r.Context(),
+		repositoryID,
+		patchHash,
+	)
+	if err != nil {
+		response.ErrorResponse(err, "failed to get patch")
+		return
+	}
+
+	response.JSONResponse(
+		result,
+		http.StatusOK,
+	)
+}
+
+func (h *PatchesHTTPHandler) GetFile(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response := app_response.NewHTTPResponseHandler(
+		h.log,
+		w,
+	)
+
+	repositoryID, err := strconv.ParseInt(
+		r.PathValue("repositoryId"),
+		10,
+		64,
+	)
+	if err != nil {
+		response.ErrorResponse(err, "invalid repository id")
+		return
+	}
+
+	file := r.PathValue("file")
+
+	result, err := h.service.GetFile(
+		r.Context(),
+		repositoryID,
+		file,
+	)
+	if err != nil {
+		response.ErrorResponse(err, "failed to get file")
+		return
+	}
+
+	response.JSONResponse(
+		result,
+		http.StatusOK,
+	)
+}
+
+// func (h *PatchesHTTPHandler) GetPatchChunk(
+// 	w http.ResponseWriter,
+// 	r *http.Request,
+// ) {
+// 	response := app_response.NewHTTPResponseHandler(h.log, w)
+
+// 	repositoryID, err := strconv.ParseInt(r.PathValue("repositoryId"), 10, 64)
+// 	if err != nil {
+// 		response.ErrorResponse(err, "invalid repository id")
+// 		return
+// 	}
+
+// 	patchHash := r.PathValue("patchHash")
+	
+// 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+// 	if err != nil || page < 0 {
+// 		page = 0
+// 	}
+	
+// 	pageSize, err := strconv.Atoi(r.URL.Query().Get("pageSize"))
+// 	if err != nil || pageSize <= 0 {
+// 		pageSize = 10 
+// 	}
+	
+// 	if pageSize > 100 {
+// 		pageSize = 100
+// 	}
+
+// 	result, err := h.service.GetPatchChunk(
+// 		r.Context(),
+// 		repositoryID,
+// 		patchHash,
+// 		page,
+// 		pageSize,
+// 	)
+// 	if err != nil {
+// 		response.ErrorResponse(err, "failed to get patch chunk")
+// 		return
+// 	}
+
+// 	response.JSONResponse(result, http.StatusOK)
+// }---
+
+[features/projects/]
+[features/projects/infrastructure/]
+[features/projects/infrastructure/pijul/]
+features/projects/infrastructure/pijul/cloner.go
+---
+package projects_infra_pijul
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"codeshare/internal/app/domain"
+)
+
+type Cloner struct {
+	cacheDir string
+}
+
+func NewCloner(cacheDir string) *Cloner {
+	return &Cloner{
+		cacheDir: cacheDir,
+	}
+}
+
+func (c *Cloner) Clone(ctx context.Context, repository domain.Repository) error {
+	if err := os.MkdirAll(c.cacheDir, 0755); err != nil {
+		return err
+	}
+
+	repositoryPath := filepath.Join(c.cacheDir, repository.CacheName)
+
+	cmd := exec.CommandContext(
+		ctx,
+		"pijul",
+		"clone",
+		repository.URL,
+		repositoryPath,
+	)
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("clone repository: %w\n%s", err, string(output))
+	}
+
+	return nil
+}
+
+// вызывать pijul log
+// roiten@thinkpad:~/codeshare/repositories/1$ pijul log
+// Change C7EI3DHEEZV5ORV3QSHRBOLROSWEL5F3CL5YWRXSDXRTMBG5XYWQC
+// Author: roiten ()
+// Date: 2026-07-09 19:05:13 (MSK)
+
+//     Add test
+
+// Change GVPKWG3ZZT6ZTDYN2E7YED4SWPIICLIUNYQB4SVMBPMMBEDJ2RTQC
+// Author:
+// Date: 2026-07-09 19:05:13 (MSK)
+// и отдать его сервису
+---
+
+[features/projects/infrastructure/utils/]
+features/projects/infrastructure/utils/utils.go
+---
+package utils
+
+import (
+	"fmt"
+	"regexp"
+)
+
+type CacheName struct {
+	User    string
+	Project string
+}
+
+func GetCacheNameByURL(url string) (CacheName, error) {
+	re := regexp.MustCompile(`nest\.pijul\.com/([^/]+)/([^/]+)`)
+	matches := re.FindStringSubmatch(url)
+	if len(matches) < 3 {
+		return CacheName{}, fmt.Errorf("url should be like: nest.pijul.com/user/repository-name")
+	}
+
+	author := matches[1]
+	repo := matches[2]
+
+	return CacheName{
+		User:    author,
+		Project: repo,
+	}, nil
+}
+---
+
+[features/projects/repository/]
+features/projects/repository/common.go
+---
+package projects_repository
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"errors"
+
+	"github.com/lib/pq"
+)
+
+const postgresUniqueViolationCode = "23505"
+
+func (pr *ProjectsRepository) SaveRepository(ctx context.Context, rep domain.Repository) (domain.Repository, error) {
+	query := `
+	INSERT INTO repository (
+		url,
+		cache_name,
+		owner_name
+	)
+	VALUES ($1, $2, $3)
+	RETURNING id;
+	`
+
+	err := pr.db.QueryRowContext(
+		ctx,
+		query,
+		rep.URL,
+		rep.CacheName,
+		rep.OwnerName,
+	).Scan(&rep.ID)
+
+	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && string(pqErr.Code) == postgresUniqueViolationCode {
+			return domain.Repository{}, app_errors.NewConflict("repository with this url already exists")
+		}
+
+		return domain.Repository{}, err
+	}
+
+	return rep, nil
+}
+
+func (pr *ProjectsRepository) GetRepositories(ctx context.Context, owner string) ([]domain.Repository, error) {
+	query := `
+		SELECT id, url, cache_name, owner_name
+		FROM repository
+		WHERE owner_name = $1
+	`
+
+	rows, err := pr.db.QueryContext(ctx, query, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var repositories []domain.Repository
+	for rows.Next() {
+		var repo domain.Repository
+		err := rows.Scan(&repo.ID, &repo.URL, &repo.CacheName, &repo.OwnerName)
+		if err != nil {
+			return nil, err
+		}
+		repositories = append(repositories, repo)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return repositories, nil
+}
+
+func (pr *ProjectsRepository) GetAllRepositories(ctx context.Context) ([]domain.Repository, error) {
+	query := `
+		SELECT id, url, cache_name, owner_name
+		FROM repository
+		ORDER BY id
+	`
+
+	rows, err := pr.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var repositories []domain.Repository
+	for rows.Next() {
+		var repo domain.Repository
+		err := rows.Scan(&repo.ID, &repo.URL, &repo.CacheName, &repo.OwnerName)
+		if err != nil {
+			return nil, err
+		}
+		repositories = append(repositories, repo)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return repositories, nil
+}
+---
+
+features/projects/repository/storage.go
+---
+package projects_repository
+
+import "database/sql"
+
+type ProjectsRepository struct {
+	db *sql.DB
+}
+
+func NewProjectsRepository(db *sql.DB) *ProjectsRepository {
+	return &ProjectsRepository{
+		db: db,
+	}
+}
+---
+
+[features/projects/service/]
+features/projects/service/repos.go
+---
+package projects_service
+
+import (
+	"context"
+
+	"codeshare/internal/app/domain"
+	"codeshare/internal/features/projects/infrastructure/utils"
+)
+
+type Service struct {
+	storage domain.RepositoryStorage
+}
+
+func NewService(
+	storage domain.RepositoryStorage,
+) *Service {
+
+	return &Service{
+		storage: storage,
+	}
+}
+
+type CreateRepositoryRequest struct {
+	URL string
+}
+
+func (s *Service) CreateRep(
+	ctx context.Context,
+	req CreateRepositoryRequest,
+) (domain.Repository, error) {
+
+	repositoryUrl := req.URL
+	cacheName, err := utils.GetCacheNameByURL(repositoryUrl)
+	if err != nil {
+		return domain.Repository{}, err
+	}
+
+	repository, err := domain.NewRepository(
+		-1,
+		req.URL,
+		cacheName,
+	)
+
+	if err != nil {
+		return domain.Repository{}, err
+	}
+
+	if err := s.storage.Clone(ctx, repository); err != nil {
+		return domain.Repository{}, err
+	}
+
+	repository, err = s.storage.SaveRepository(ctx, repository)
+	//вот тут бы по идее откат делать сохраненной репы
+	if err != nil {
+		return domain.Repository{}, err
+	}
+
+	return repository, nil
+}
+
+func (s *Service) GetRepositories(
+	ctx context.Context,
+	owner string,
+) ([]domain.Repository, error) {
+	return s.storage.GetRepositories(ctx, owner)
+}
+
+func (s *Service) GetAllRepositories(
+	ctx context.Context,
+) ([]domain.Repository, error) {
+	return s.storage.GetAllRepositories(ctx)
+}
+---
+
+features/projects/service/service.go
+---
+package projects_service
+
+import (
+	"context"
+
+	"codeshare/internal/app/domain"
+)
+
+type RepositoryStorageImpl struct {
+	cloner Cloner
+	repo   Repository
+}
+
+type Cloner interface {
+	Clone(ctx context.Context, repository domain.Repository) error
+}
+
+type Repository interface {
+	SaveRepository(ctx context.Context, rep domain.Repository) (domain.Repository, error)
+	GetRepositories(ctx context.Context, owner string) ([]domain.Repository, error)
+	GetAllRepositories(ctx context.Context) ([]domain.Repository, error)
+}
+
+func NewRepositoryStorage(cloner Cloner, repo Repository) *RepositoryStorageImpl {
+	return &RepositoryStorageImpl{
+		cloner: cloner,
+		repo:   repo,
+	}
+}
+
+func (s *RepositoryStorageImpl) Clone(ctx context.Context, repository domain.Repository) error {
+	return s.cloner.Clone(ctx, repository)
+}
+
+func (s *RepositoryStorageImpl) SaveRepository(ctx context.Context, rep domain.Repository) (domain.Repository, error) {
+	return s.repo.SaveRepository(ctx, rep)
+}
+
+func (s *RepositoryStorageImpl) GetRepositories(ctx context.Context, owner string) ([]domain.Repository, error) {
+	return s.repo.GetRepositories(ctx, owner)
+}
+
+func (s *RepositoryStorageImpl) GetAllRepositories(ctx context.Context) ([]domain.Repository, error) {
+	return s.repo.GetAllRepositories(ctx)
+}
+---
+
+[features/projects/transport/]
+features/projects/transport/repos.go
+---
+package projects_transport
+
+import (
+	"context"
+	"net/http"
+
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	app_logger "codeshare/internal/app/logger"
+	app_request "codeshare/internal/app/transport/http/request"
+	app_response "codeshare/internal/app/transport/http/response"
+	app_http_server "codeshare/internal/app/transport/http/server"
+
+	service_repositories "codeshare/internal/features/projects/service"
+)
+
+type RepositoriesService interface {
+	CreateRep(
+		ctx context.Context,
+		req service_repositories.CreateRepositoryRequest,
+	) (domain.Repository, error)
+
+	GetRepositories(
+		ctx context.Context,
+		owner string,
+	) ([]domain.Repository, error)
+
+	GetAllRepositories(
+		ctx context.Context,
+	) ([]domain.Repository, error)
+}
+
+type RepositoriesHTTPHandler struct {
+	log     *app_logger.Logger
+	service RepositoriesService
+}
+
+func NewRepositoriesHTTPHandler(
+	log *app_logger.Logger,
+	service RepositoriesService,
+) *RepositoriesHTTPHandler {
+	return &RepositoriesHTTPHandler{
+		log:     log,
+		service: service,
+	}
+}
+
+func (h *RepositoriesHTTPHandler) Routes() []app_http_server.Route {
+	return []app_http_server.Route{
+		{
+			Method:  http.MethodPost,
+			Path:    "/repositories",
+			Handler: h.CreateRep,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/repositories",
+			Handler: h.GetRepositories,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/repositories/all",
+			Handler: h.GetAllRepositories,
+		},
+	}
+}
+
+type CreateRepositoryRequest struct {
+	URL string `json:"url" validate:"required,url"`
+}
+
+type CreateRepositoryResponse struct {
+	ID        int64  `json:"id"`
+	URL       string `json:"url"`
+	CacheName string `json:"cache_name"`
+}
+
+func (h *RepositoriesHTTPHandler) CreateRep(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response := app_response.NewHTTPResponseHandler(
+		h.log,
+		w,
+	)
+
+	var request CreateRepositoryRequest
+
+	if err := app_request.DecodeAndValidateRequest(r, &request); err != nil {
+		response.ErrorResponse(err, "failed to decode request")
+		return
+	}
+
+	repository, err := h.service.CreateRep(
+		r.Context(),
+		service_repositories.CreateRepositoryRequest{URL: request.URL},
+	)
+	if err != nil {
+		response.ErrorResponse(err, "failed to clone repository")
+		return
+	}
+
+	response.JSONResponse(
+		CreateRepositoryResponse{
+			ID:        repository.ID,
+			URL:       repository.URL,
+			CacheName: repository.CacheName,
+		},
+		http.StatusCreated,
+	)
+}
+
+type GetRepositoriesResponse struct {
+	ID        int64  `json:"id"`
+	URL       string `json:"url"`
+	CacheName string `json:"cache_name"`
+}
+
+func (h *RepositoriesHTTPHandler) GetRepositories(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response := app_response.NewHTTPResponseHandler(
+		h.log,
+		w,
+	)
+
+	owner := r.URL.Query().Get("owner")
+	if owner == "" {
+		response.ErrorResponse(
+			app_errors.ErrInvalidArgument,
+			"owner query parameter is required",
+		)
+		return
+	}
+
+	repositories, err := h.service.GetRepositories(r.Context(), owner)
+	if err != nil {
+		response.ErrorResponse(err, "failed to get repositories")
+		return
+	}
+
+	result := make([]GetRepositoriesResponse, 0, len(repositories))
+	for _, repo := range repositories {
+		result = append(result, GetRepositoriesResponse{
+			ID:        repo.ID,
+			URL:       repo.URL,
+			CacheName: repo.CacheName,
+		})
+	}
+
+	response.JSONResponse(result, http.StatusOK)
+}
+
+func (h *RepositoriesHTTPHandler) GetAllRepositories(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	response := app_response.NewHTTPResponseHandler(h.log, w)
+
+	repositories, err := h.service.GetAllRepositories(r.Context())
+	if err != nil {
+		response.ErrorResponse(err, "failed to get repositories")
+		return
+	}
+
+	result := make([]GetRepositoriesResponse, 0, len(repositories))
+	for _, repo := range repositories {
+		result = append(result, GetRepositoriesResponse{
+			ID:        repo.ID,
+			URL:       repo.URL,
+			CacheName: repo.CacheName,
+		})
+	}
+
+	response.JSONResponse(result, http.StatusOK)
+}
+---
+
+[features/review/]
+[features/review/repository/]
+features/review/repository/common.go
+---
+package review_repository
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/lib/pq"
+)
+
+const postgresUniqueViolationCode = "23505"
+
+func (rr *ReviewsRepository) CreateReview(ctx context.Context, review domain.ReviewRequest) (domain.ReviewRequest, error) {
+	query := `
+	INSERT INTO review_request (
+		title,
+		repository_id,
+		assigned_user_id,
+		author_name
+	)
+	VALUES ($1, $2, $3, $4)
+	RETURNING id;
+	`
+
+	err := rr.db.QueryRowContext(
+		ctx,
+		query,
+		review.Title,
+		review.RepositoryID,
+		review.AssigneeID,
+		review.AuthorName,
+	).Scan(&review.ID)
+
+	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && string(pqErr.Code) == postgresUniqueViolationCode {
+			return domain.ReviewRequest{}, app_errors.NewConflict("review already exists")
+		}
+
+		return domain.ReviewRequest{}, err
+	}
+
+	return review, nil
+}
+
+func (rr *ReviewsRepository) GetReviewById(ctx context.Context, reviewId int64) (domain.ReviewResponse, error) {
+    query := `
+        SELECT id, title, repository_id, assigned_user_id, author_name, status, created_at
+        FROM review_request
+        WHERE id = $1
+    `
+
+    var review domain.ReviewResponse
+    err := rr.db.QueryRowContext(ctx, query, reviewId).Scan(
+        &review.ID,
+        &review.Title,
+        &review.RepositoryID,
+        &review.AssigneeID, 
+		&review.AuthorName,
+		&review.Status,
+		&review.CreatedAt,
+    )
+    
+    if err != nil {
+        return domain.ReviewResponse{}, fmt.Errorf("failed to get review: %w", err)
+    }
+    
+    return review, nil
+}
+
+func (rr *ReviewsRepository) AddPatchToReview(ctx context.Context, reviewPatch domain.ReviewPatch) error {
+	query := `
+	INSERT INTO review_patch (
+		patch_hash,
+		review_request_id
+	)
+	VALUES ($1, $2)
+	RETURNING id;
+	`
+
+	err := rr.db.QueryRowContext(
+		ctx,
+		query,
+		reviewPatch.PatchHash,
+		reviewPatch.ReviewRequestId,
+	).Scan(&reviewPatch.ReviewPatchId)
+
+	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && string(pqErr.Code) == postgresUniqueViolationCode {
+			return app_errors.NewConflict("review already exists")
+		}
+
+		return err
+	}
+
+	return nil
+}
+
+func (rr *ReviewsRepository) GetPatchesOnReview(ctx context.Context, reviewRequestId int64) ([]domain.ReviewPatch, error) {
+    query := `
+        SELECT id, patch_hash, review_request_id
+        FROM review_patch
+        WHERE review_request_id = $1
+    `
+
+    rows, err := rr.db.QueryContext(ctx, query, reviewRequestId)
+    if err != nil {
+        return nil, fmt.Errorf("failed to query review patches: %w", err)
+    }
+    defer rows.Close()
+
+    var patches []domain.ReviewPatch
+    for rows.Next() {
+        var patch domain.ReviewPatch
+        err := rows.Scan(
+            &patch.ReviewPatchId,
+            &patch.PatchHash,
+            &patch.ReviewRequestId,
+        )
+        if err != nil {
+            return nil, fmt.Errorf("failed to scan review patch: %w", err)
+        }
+        patches = append(patches, patch)
+    }
+
+    if err = rows.Err(); err != nil {
+        return nil, fmt.Errorf("rows iteration error: %w", err)
+    }
+
+    return patches, nil
+}
+
+func (rr *ReviewsRepository) SetReviewStatus(ctx context.Context, reviewId int64, status string) error {
+    query := `
+        UPDATE review_request
+        SET status = $1
+        WHERE id = $2
+    `
+
+    result, err := rr.db.ExecContext(ctx, query, status, reviewId)
+    if err != nil {
+        return fmt.Errorf("failed to update review status: %w", err)
+    }
+
+    rowsAffected, err := result.RowsAffected()
+
+	if rowsAffected == 0 {
+        return fmt.Errorf("review with id %d not found", reviewId)
+    }
+
+    return nil
+}
+
+func (rr *ReviewsRepository) GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error) {
+    query := `
+        SELECT id, title, repository_id, assigned_user_id, author_name, status, created_at
+        FROM review_request
+        WHERE assigned_user_id = $1
+        ORDER BY created_at DESC
+    `
+
+    rows, err := rr.db.QueryContext(ctx, query, reviewerId)
+    if err != nil {
+        return nil, fmt.Errorf("failed to query reviews: %w", err)
+    }
+    defer rows.Close()
+
+    var reviews []domain.ReviewResponse
+    for rows.Next() {
+        var review domain.ReviewResponse
+        err := rows.Scan(
+            &review.ID,
+            &review.Title,
+            &review.RepositoryID,
+            &review.AssigneeID,
+            &review.AuthorName,
+            &review.Status,
+            &review.CreatedAt,
+        )
+        if err != nil {
+            return nil, fmt.Errorf("failed to scan review: %w", err)
+        }
+        reviews = append(reviews, review)
+    }
+
+    if err = rows.Err(); err != nil {
+        return nil, fmt.Errorf("rows iteration error: %w", err)
+    }
+
+    return reviews, nil
+}---
+
+features/review/repository/storage.go
+---
+package review_repository
+
+import "database/sql"
+
+type ReviewsRepository struct {
+	db *sql.DB
+}
+
+func NewReviewsRepository(db *sql.DB) *ReviewsRepository {
+	return &ReviewsRepository{
+		db: db,
+	}
+}
+---
+
+[features/review/service/]
+features/review/service/service.go
+---
+package review_service
+
+import (
+	"codeshare/internal/app/domain"
+	"context"
+)
+
+type ReviewStorage struct {
+	repo ReviewRepository
+}
+
+func NewReviewStorage(repo ReviewRepository) *ReviewStorage {
+	return &ReviewStorage{
+		repo: repo,
+	}
+}
+
+func (rs *ReviewStorage) CreateReview(ctx context.Context, review domain.ReviewRequest) (domain.ReviewRequest, error) {
+	return rs.repo.CreateReview(ctx, review)
+}
+	
+
+func (rs *ReviewStorage) GetReviewById(ctx context.Context, reviewId int64) (domain.ReviewResponse, error) {
+	return rs.repo.GetReviewById(ctx, reviewId)
+}
+
+func (rs *ReviewStorage) AddPatchToReview(ctx context.Context, reviewPatch domain.ReviewPatch) error {
+	return rs.repo.AddPatchToReview(ctx, reviewPatch)
+}
+
+func (rr *ReviewStorage) GetPatchesOnReview(ctx context.Context, reviewRequestId int64) ([]domain.ReviewPatch, error) {
+	return rr.repo.GetPatchesOnReview(ctx, reviewRequestId)
+}
+
+func (rr *ReviewStorage) SetReviewStatus(ctx context.Context, reviewId int64, status string) error {
+	return rr.repo.SetReviewStatus(ctx, reviewId, status)
+}
+
+func (rr *ReviewStorage) GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error) {
+	return rr.repo.GetReviewsForReviewerById(ctx, reviewerId)
+}
+	
+type ReviewRepository interface {
+	CreateReview(ctx context.Context, review domain.ReviewRequest) (domain.ReviewRequest, error)
+	GetReviewById(ctx context.Context, reviewId int64) (domain.ReviewResponse, error)
+	AddPatchToReview(ctx context.Context, reviewPatch domain.ReviewPatch) error
+	GetPatchesOnReview(ctx context.Context, reviewRequestId int64) ([]domain.ReviewPatch, error)
+	SetReviewStatus(ctx context.Context, reviewId int64, status string) error
+	GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error)
+}---
+
+[features/review/transport/]
+[features/review/transport/http/]
+features/review/transport/http/transport.go
+---
+package review_transport
+
+import (
+	"codeshare/internal/app/domain"
+	app_logger "codeshare/internal/app/logger"
+	app_http_request "codeshare/internal/app/transport/http/request"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	app_http_server "codeshare/internal/app/transport/http/server"
+	"context"
+	"net/http"
+	"strconv"
+)
+
+type ReviewsHTTPHandler struct {
+	ReviewService   ReviewService
+}
+
+type ReviewService interface {
+	CreateReview(ctx context.Context, review domain.ReviewRequest) (domain.ReviewRequest, error)
+	GetReviewById(ctx context.Context, reviewId int64) (domain.ReviewResponse, error)
+	AddPatchToReview(ctx context.Context, reviewPatch domain.ReviewPatch) error
+	SetReviewStatus(ctx context.Context, reviewId int64, status string) error
+	GetPatchesOnReview(ctx context.Context, reviewId int64) ([]domain.ReviewPatch, error)
+	GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error)
+}
+
+func NewReviesHTTPHandler(ReviewService ReviewService) *ReviewsHTTPHandler {
+	return &ReviewsHTTPHandler{
+		ReviewService:   ReviewService,
+	}
+}
+
+func (h *ReviewsHTTPHandler) Routes() []app_http_server.Route {
+	return []app_http_server.Route{
+		{
+			Method:  http.MethodPost,
+			Path:    "/review",
+			Handler: h.CreateReview,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/review/{reviewId}",
+			Handler: h.GetReviewById,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/patch",
+			Handler: h.AddPatchToReview,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/review/patches/{reviewId}",
+			Handler: h.GetPatchById,
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/reviewer/{reviewerId}",
+			Handler: h.GetReviewsByReviewerId,
+		},
+		{
+			Method: http.MethodPatch,
+			Path: "/status/review/{reviewId}",
+			Handler: h.SetReviewStatus,
+		},
+	}
+}
+
+// func (h *ReviewsHTTPHandler) withAuth(handler http.HandlerFunc) http.HandlerFunc {
+// 	return func(rw http.ResponseWriter, r *http.Request) {
+// 		h.authMiddleware(handler).ServeHTTP(rw, r)
+// 	}
+// }
+
+type CreateReviewRequest struct {
+	Title    string  `json:"title" validate:"required,min=3,max=60"`
+	AssignedId int64 `json:"assignedId" validate:"required"`
+	RepositoryId int64 `json:"repositoryId" validate:"required"`
+	AuthorName string `json:"authorName" validate:"omitempty"`
+}
+
+func (h *ReviewsHTTPHandler) CreateReview(rw http.ResponseWriter, r *http.Request)  {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request CreateReviewRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
+	}
+
+	domainReviewRequest := createReviewDomainFromDTO(request)
+	domainReviewRequestCreated, err := h.ReviewService.CreateReview(ctx, domainReviewRequest)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to create review request")
+		return
+	}
+
+	responseHandler.JSONResponse(domainReviewRequestCreated, http.StatusCreated)
+}
+
+func createReviewDomainFromDTO(dto CreateReviewRequest) domain.ReviewRequest {
+	return domain.NewReviewRequest(
+		-1,
+		dto.Title,
+		dto.AssignedId,
+		dto.RepositoryId,
+		dto.AuthorName,
+	)
+}
+
+func (h *ReviewsHTTPHandler) GetReviewById(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	reviewId, err := strconv.ParseInt(r.PathValue("reviewId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to parse reviewId")
+		return
+	}
+
+	review, err := h.ReviewService.GetReviewById(ctx, reviewId)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get review")
+		return
+	}
+
+	responseHandler.JSONResponse(review, http.StatusOK)
+}
+
+type UpdateReviewStatusRequest struct {
+	Status string `json:"status" validate:"required,oneof=open answered closed"`
+}
+
+func (h *ReviewsHTTPHandler) SetReviewStatus(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	reviewId, err := strconv.ParseInt(r.PathValue("reviewId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to parse reviewId")
+		return
+	}
+
+	var request UpdateReviewStatusRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to decode and validate request body")
+		return
+	}
+
+	err = h.ReviewService.SetReviewStatus(ctx, reviewId, request.Status)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to update review status")
+		return
+	}
+
+
+	responseHandler.JSONResponse("Success", http.StatusOK)
+}
+
+type AddPatchRequest struct {
+	PatchHash    string  `json:"patchHash" validate:"required"`
+	ReviewRequestId int64 `json:"reviewRequestId" validate:"required"`
+}
+func (h *ReviewsHTTPHandler) AddPatchToReview(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request AddPatchRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
+	}
+
+	domainPatchRequest := domain.ReviewPatch {
+		ReviewPatchId: -1,
+		PatchHash: request.PatchHash,
+		ReviewRequestId: request.ReviewRequestId,
+	}
+
+	err := h.ReviewService.AddPatchToReview(ctx, domainPatchRequest)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to add patch to review")
+		return
+	}
+
+	responseHandler.JSONResponse("Success", http.StatusOK)
+}
+
+func (h *ReviewsHTTPHandler) GetPatchById(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	reviewId, err := strconv.ParseInt(r.PathValue("reviewId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to parse reviewId")
+		return
+	}
+
+	reviewPatches, err := h.ReviewService.GetPatchesOnReview(ctx, reviewId)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get review")
+		return
+	}
+
+	responseHandler.JSONResponse(reviewPatches, http.StatusOK)
+}
+
+func (h *ReviewsHTTPHandler) GetReviewsByReviewerId(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	reviewerId, err := strconv.ParseInt(r.PathValue("reviewerId"), 10, 64)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to parse reviewerId")
+		return
+	}
+
+	reviews, err := h.ReviewService.GetReviewsForReviewerById(ctx, reviewerId)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get review")
+		return
+	}
+
+	responseHandler.JSONResponse(reviews, http.StatusOK)
+}---
+
+[features/users/]
+[features/users/repository/]
+[features/users/repository/postgres/]
+features/users/repository/postgres/create_user.go
+---
+package users_repository_postgres
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"errors"
+
+	"github.com/lib/pq"
+)
+
+const postgresUniqueViolationCode = "23505"
+
+func (r *UsersRepository) CreateUser(
+	ctx context.Context,
+	user domain.User,
+) (domain.User, error) {
+
+	query := `
+	INSERT INTO "user" (
+		email,
+		password_hash
+	)
+	VALUES ($1, $2)
+	RETURNING id;
+	`
+
+	err := r.db.QueryRowContext(
+		ctx,
+		query,
+		user.Email,
+		user.PasswordHash,
+	).Scan(&user.ID)
+
+	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && string(pqErr.Code) == postgresUniqueViolationCode {
+			return domain.User{}, app_errors.NewConflict("user with this email already exists")
+		}
+
+		return domain.User{}, err
+	}
+
+	return user, nil
+}
+---
+
+features/users/repository/postgres/delete_user.go
+---
+package users_repository_postgres
+
+import "context"
+
+func (r *UsersRepository) DeleteUser(
+	ctx context.Context,
+	id int,
+) error {
+
+	_, err := r.db.ExecContext(
+		ctx,
+		`DELETE FROM "user" WHERE id = $1`,
+		id,
+	)
+
+	return err
+}
+---
+
+features/users/repository/postgres/get_users.go
+---
+package users_repository_postgres
+
+import (
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"database/sql"
+	"errors"
+)
+
+func (r *UsersRepository) GetUserByID(
+	ctx context.Context,
+	id int,
+) (domain.User, error) {
+
+	query := `
+	SELECT
+		id,
+		email,
+		password_hash
+	FROM "user"
+	WHERE id = $1;
+	`
+
+	var user domain.User
+
+	err := r.db.QueryRowContext(
+		ctx,
+		query,
+		id,
+	).Scan(
+		&user.ID,
+		&user.Email,
+		&user.PasswordHash,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.User{}, app_errors.ErrNotFound
+	}
+
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	return user, nil
+}
+
+func (r *UsersRepository) GetUsersByEmail(
+	ctx context.Context,
+	email string,
+) ([]domain.User, error) {
+
+	query := `
+	SELECT
+		id,
+		email,
+		password_hash
+	FROM "user"
+	WHERE email LIKE $1 || '%';
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []domain.User
+
+	for rows.Next() {
+		var user domain.User
+		err := rows.Scan(
+			&user.ID,
+			&user.Email,
+			&user.PasswordHash,
+		)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(users) == 0 {
+		return nil, app_errors.ErrNotFound
+	}
+
+	return users, nil
+}---
+
+features/users/repository/postgres/storage.go
+---
+package users_repository_postgres
+
+import "database/sql"
+
+type UsersRepository struct {
+	db *sql.DB
+}
+
+func NewUsersRepository(db *sql.DB) *UsersRepository {
+	return &UsersRepository{
+		db: db,
+	}
+}
+---
+
+features/users/repository/postgres/update_user.go
+---
+package users_repository_postgres
+
+import (
+	"codeshare/internal/app/domain"
+	"context"
+)
+
+func (r *UsersRepository) UpdatePassword(
+	ctx context.Context,
+	id int,
+	passwordHash string,
+) error {
+
+	query := `
+	UPDATE user
+	SET password_hash = $1
+	WHERE id = $2;
+	`
+
+	_, err := r.db.ExecContext(
+		ctx,
+		query,
+		passwordHash,
+		id,
+	)
+
+	return err
+}
+
+func (r *UsersRepository) UpdateEmail(
+	ctx context.Context,
+	id int,
+	email string,
+) (domain.User, error) {
+
+	query := `
+	UPDATE "user"
+	SET email = $1
+	WHERE id = $2;
+	`
+
+	_, err := r.db.ExecContext(
+		ctx,
+		query,
+		email,
+		id,
+	)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	return r.GetUserByID(ctx, id)
+}
+---
+
+[features/users/service/]
+features/users/service/change_password.go
+---
+package users_service
+
+import (
+	"codeshare/internal/app/auth"
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"fmt"
+)
+
+func (s *UsersService) ChangePassword(
+	ctx context.Context,
+	req domain.ChangePassword,
+) error {
+
+	if err := req.Validate(); err != nil {
+		return fmt.Errorf("validate change password: %w", err)
+	}
+
+	user, err := s.usersRepository.GetUserByID(ctx, req.ID)
+	if err != nil {
+		return fmt.Errorf("get user: %w", err)
+	}
+
+	if err := auth.CheckPassword(user.PasswordHash, req.OldPassword); err != nil {
+		return fmt.Errorf("invalid old password: %w", app_errors.ErrInvalidCredentials)
+	}
+
+	hash, err := auth.HashPassword(req.NewPassword)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
+
+	if err := s.usersRepository.UpdatePassword(ctx, req.ID, hash); err != nil {
+		return fmt.Errorf("update password: %w", err)
+	}
+
+	return nil
+}
+---
+
+features/users/service/create_user.go
+---
+package users_service
+
+import (
+	"codeshare/internal/app/auth"
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"errors"
+	"fmt"
+)
+
+func (s *UsersService) CreateUser(
+	ctx context.Context,
+	req domain.CreateUser,
+) (domain.User, error) {
+
+	if err := req.Validate(); err != nil {
+		return domain.User{}, err
+	}
+
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	user := domain.NewUser(
+		domain.UninitID,
+		req.Email,
+		hash,
+	)
+
+	user, err = s.usersRepository.CreateUser(ctx, user)
+	if err != nil {
+		if errors.Is(err, app_errors.ErrConflict) {
+			return domain.User{}, err
+		}
+
+		return domain.User{}, fmt.Errorf("create user: %w", err)
+	}
+
+	return user, nil
+}
+---
+
+features/users/service/delete_user.go
+---
+package users_service
+
+import (
+	"context"
+	"fmt"
+)
+
+func (s *UsersService) DeleteUser(
+	ctx context.Context,
+	userId int,
+) error {
+
+	if err := s.usersRepository.DeleteUser(ctx, userId); err != nil {
+		return fmt.Errorf("delete user: %w", err)
+	}
+
+	return nil
+}
+---
+
+features/users/service/get_user.go
+---
+package users_service
+
+import (
+	"codeshare/internal/app/domain"
+	"context"
+	"fmt"
+)
+
+func (s *UsersService) GetUserByID(
+	ctx context.Context,
+	userId int,
+) (domain.User, error) {
+
+	user, err := s.usersRepository.GetUserByID(ctx, userId)
+	if err != nil {
+		return domain.User{}, fmt.Errorf("get user by id: %w", err)
+	}
+
+	return user, nil
+}
+
+func (s *UsersService) GetUsersByEmail(
+	ctx context.Context,
+	email string,
+) ([]domain.User, error) {
+
+	users, err := s.usersRepository.GetUsersByEmail(ctx, email)
+	if err != nil {
+		return nil, fmt.Errorf("get users by email: %w", err)
+	}
+
+	return users, nil
+}
+---
+
+features/users/service/login.go
+---
+package users_service
+
+import (
+	"codeshare/internal/app/auth"
+	"codeshare/internal/app/domain"
+	app_errors "codeshare/internal/app/errors"
+	"context"
+	"fmt"
+)
+
+func (s *UsersService) Login(
+	ctx context.Context,
+	email string,
+	password string,
+) (domain.User, error) {
+	users, err := s.usersRepository.GetUsersByEmail(ctx, email)
+	if err != nil {
+		return domain.User{}, fmt.Errorf("get user by email: %w", err)
+	}
+
+	if err := auth.CheckPassword(users[0].PasswordHash, password); err != nil {
+		return domain.User{}, fmt.Errorf("check password: %w", app_errors.ErrInvalidCredentials)
+	}
+
+	return users[0], nil
+}
+---
+
+features/users/service/service.go
+---
+package users_service
+
+import (
+	"codeshare/internal/app/domain"
+	"context"
+)
+
+type UsersService struct {
+	usersRepository UsersRepository
+}
+
+type UsersRepository interface {
+	CreateUser(ctx context.Context, user domain.User) (domain.User, error)
+	GetUserByID(ctx context.Context, userId int) (domain.User, error)
+	GetUsersByEmail(ctx context.Context, email string) ([]domain.User, error)
+	DeleteUser(ctx context.Context, userId int) error
+	UpdateEmail(ctx context.Context, userId int, email string) (domain.User, error)
+	UpdatePassword(ctx context.Context, userId int, hash string) error
+}
+
+func NewUsersService(newUsersRepo UsersRepository) *UsersService {
+	return &UsersService{
+		usersRepository: newUsersRepo,
+	}
+}
+---
+
+features/users/service/update_email.go
+---
+package users_service
+
+import (
+	"codeshare/internal/app/domain"
+	"context"
+	"fmt"
+)
+
+func (s *UsersService) UpdateEmail(
+	ctx context.Context,
+	req domain.UpdateEmail,
+) (domain.User, error) {
+
+	if err := req.Validate(); err != nil {
+		return domain.User{}, fmt.Errorf("validate update email: %w", err)
+	}
+
+	user, err := s.usersRepository.UpdateEmail(ctx, req.ID, req.Email)
+	if err != nil {
+		return domain.User{}, fmt.Errorf("update email: %w", err)
+	}
+
+	return user, nil
+}
+---
+
+[features/users/transport/]
+[features/users/transport/http/]
+features/users/transport/http/delete_user.go
+---
+package users_transport_http
+
+import (
+	"codeshare/internal/app/auth"
+	app_logger "codeshare/internal/app/logger"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+)
+
+func (h *UsersHTTPHandler) DeleteUser(
+	rw http.ResponseWriter,
+	r *http.Request,
+) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	id, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
+	err = h.usersService.DeleteUser(ctx, id)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to delete user")
+		return
+	}
+
+	responseHandler.JSONResponse(nil, http.StatusOK)
+}
+---
+
+features/users/transport/http/get_user.go
+---
+package users_transport_http
+
+import (
+	"codeshare/internal/app/auth"
+	app_logger "codeshare/internal/app/logger"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+)
+
+type GetUserResponse struct {
+	ID    int    `json:"id"`
+	Email string `json:"email"`
+}
+
+func (h *UsersHTTPHandler) GetCurrentUser(
+	rw http.ResponseWriter,
+	r *http.Request,
+) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	id, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
+	user, err := h.usersService.GetUserByID(ctx, id)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get user")
+		return
+	}
+
+	response := GetUserResponse{
+		ID:    user.ID,
+		Email: user.Email,
+	}
+
+	responseHandler.JSONResponse(response, http.StatusOK)
+}
+---
+
+features/users/transport/http/get_user_by_email.go
+---
+package users_transport_http
+
+import (
+	app_logger "codeshare/internal/app/logger"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+)
+
+func (h *UsersHTTPHandler) GetUsersByEmail(
+	rw http.ResponseWriter,
+	r *http.Request,
+) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	email := r.PathValue("email")
+
+	users, err := h.usersService.GetUsersByEmail(ctx, email)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get user")
+		return
+	}
+
+	response := []GetUserResponse{}
+	for _, user := range users {
+		response = append(response, GetUserResponse{ID: user.ID, Email: user.Email})
+	}
+
+	responseHandler.JSONResponse(response, http.StatusOK)
+}
+---
+
+features/users/transport/http/login.go
+---
+package users_transport_http
+
+import (
+	app_logger "codeshare/internal/app/logger"
+	app_http_request "codeshare/internal/app/transport/http/request"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+)
+
+type LoginRequest struct {
+	Email    string `json:"email" validate:"required,min=3,max=30,email"`
+	Password string `json:"password" validate:"required,min=3,max=100"`
+}
+
+func (h *UsersHTTPHandler) Login(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request LoginRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
+	}
+
+	user, err := h.usersService.Login(ctx, request.Email, request.Password)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to login")
+		return
+	}
+
+	response, err := h.authDtoFromDomain(user)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to create access token")
+		return
+	}
+
+	responseHandler.JSONResponse(response, http.StatusOK)
+}
+---
+
+features/users/transport/http/register.go
+---
+package users_transport_http
+
+import (
+	"codeshare/internal/app/domain"
+	app_logger "codeshare/internal/app/logger"
+	app_http_request "codeshare/internal/app/transport/http/request"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+)
+
+type RegisterRequest struct {
+	Email    string  `json:"email" validate:"omitempty,min=3,max=30,email"`
+	Password *string `json:"password" validate:"required,min=3,max=100"`
+}
+
+type AuthResponse struct {
+	ID          int    `json:"id"`
+	Email       string `json:"email"`
+	AccessToken string `json:"accessToken"`
+}
+
+func (h *UsersHTTPHandler) Register(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request RegisterRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
+	}
+
+	domainUser := createUserDomainFromDTO(request)
+	domainUserCreated, err := h.usersService.CreateUser(ctx, domainUser)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to create user")
+		return
+	}
+
+	response, err := h.authDtoFromDomain(domainUserCreated)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to create access token")
+		return
+	}
+
+	responseHandler.JSONResponse(response, http.StatusCreated)
+}
+
+func createUserDomainFromDTO(dto RegisterRequest) domain.CreateUser {
+	return domain.NewCreateUser(
+		dto.Email,
+		*dto.Password,
+	)
+}
+
+func (h *UsersHTTPHandler) authDtoFromDomain(dto domain.User) (AuthResponse, error) {
+	token, err := h.tokenManager.NewAccessToken(dto.ID)
+	if err != nil {
+		return AuthResponse{}, err
+	}
+
+	return AuthResponse{
+		ID:          dto.ID,
+		Email:       dto.Email,
+		AccessToken: token,
+	}, nil
+}
+---
+
+features/users/transport/http/transport.go
+---
+package users_transport_http
+
+import (
+	"codeshare/internal/app/auth"
+	"codeshare/internal/app/domain"
+	app_http_middleware "codeshare/internal/app/transport/http/middleware"
+	app_http_server "codeshare/internal/app/transport/http/server"
+	"context"
+	"net/http"
+)
+
+type UsersHTTPHandler struct {
+	usersService   UsersService
+	tokenManager   *auth.TokenManager
+	authMiddleware app_http_middleware.Middleware
+}
+
+type UsersService interface {
+	CreateUser(ctx context.Context, user domain.CreateUser) (domain.User, error)
+	Login(ctx context.Context, email, password string) (domain.User, error)
+
+	GetUserByID(ctx context.Context, userId int) (domain.User, error)
+	GetUsersByEmail(ctx context.Context, email string) ([]domain.User, error)
+
+	UpdateEmail(ctx context.Context, req domain.UpdateEmail) (domain.User, error)
+	ChangePassword(ctx context.Context, req domain.ChangePassword) error
+
+	DeleteUser(ctx context.Context, userId int) error
+}
+
+func NewUsersHTTPHandler(usersService UsersService, tokenManager *auth.TokenManager) *UsersHTTPHandler {
+	return &UsersHTTPHandler{
+		usersService:   usersService,
+		tokenManager:   tokenManager,
+		authMiddleware: app_http_middleware.Auth(tokenManager),
+	}
+}
+
+func (h *UsersHTTPHandler) Routes() []app_http_server.Route {
+	return []app_http_server.Route{
+		{
+			Method:  http.MethodPost,
+			Path:    "/auth/register",
+			Handler: h.Register,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/auth/login",
+			Handler: h.Login,
+		},
+		{
+			Method:  http.MethodPatch,
+			Path:    "/user/email",
+			Handler: h.withAuth(h.UpdateEmail),
+		},
+		{
+			Method:  http.MethodPatch,
+			Path:    "/user/password",
+			Handler: h.withAuth(h.ChangePassword),
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/user/me",
+			Handler: h.withAuth(h.GetCurrentUser),
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/user/email/{email}",
+			Handler: h.GetUsersByEmail,
+		},
+		{
+			Method:  http.MethodDelete,
+			Path:    "/user",
+			Handler: h.withAuth(h.DeleteUser),
+		},
+	}
+}
+
+func (h *UsersHTTPHandler) withAuth(handler http.HandlerFunc) http.HandlerFunc {
+	return func(rw http.ResponseWriter, r *http.Request) {
+		h.authMiddleware(handler).ServeHTTP(rw, r)
+	}
+}
+---
+
+features/users/transport/http/update_user.go
+---
+package users_transport_http
+
+import (
+	"codeshare/internal/app/auth"
+	"codeshare/internal/app/domain"
+	app_logger "codeshare/internal/app/logger"
+	app_http_request "codeshare/internal/app/transport/http/request"
+	app_http_response "codeshare/internal/app/transport/http/response"
+	"net/http"
+)
+
+type ChangePasswordRequest struct {
+	OldPassword string `json:"oldPassword" validate:"required,min=3,max=100"`
+	NewPassword string `json:"newPassword" validate:"required,min=3,max=100"`
+}
+
+func (h *UsersHTTPHandler) ChangePassword(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request ChangePasswordRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
+	}
+
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
+	err = h.usersService.ChangePassword(
+		ctx,
+		domain.NewChangePassword(
+			userID,
+			request.OldPassword,
+			request.NewPassword,
+		),
+	)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to change password")
+		return
+	}
+
+	rw.WriteHeader(http.StatusNoContent)
+}
+
+type UpdateEmailRequest struct {
+	Email string `json:"email" validate:"required,min=3,max=30,email"`
+}
+
+type UpdateEmailResponse struct {
+	ID    int    `json:"id"`
+	Email string `json:"email"`
+}
+
+func (h *UsersHTTPHandler) UpdateEmail(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	var request UpdateEmailRequest
+	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
+		responseHandler.ErrorResponse(err, "failed to validate and decode HTTP request")
+		return
+	}
+
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
+	user, err := h.usersService.UpdateEmail(
+		ctx,
+		domain.NewUpdateEmail(
+			userID,
+			request.Email,
+		),
+	)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to update email")
+		return
+	}
+
+	responseHandler.JSONResponse(UpdateEmailResponse{
+		ID:    user.ID,
+		Email: user.Email,
+	}, http.StatusOK)
+}
+---
+

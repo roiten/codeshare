@@ -4,9 +4,10 @@ import styles from "../../PatchViewer.module.css";
 type CommentFormProps = {
   onSave: (value: string) => void;
   onCancel: () => void;
+  isSaving?: boolean;
 }
 
-function CommentForm({ onSave, onCancel }: CommentFormProps) {
+function CommentForm({ onSave, onCancel, isSaving = false }: CommentFormProps) {
   const [text, setText] = useState("");
 
   return (
@@ -22,10 +23,13 @@ function CommentForm({ onSave, onCancel }: CommentFormProps) {
         onChange={(event) => setText(event.target.value)}
         placeholder="Write a review comment..."
         autoFocus
+        disabled={isSaving}
       />
       <div>
-        <button type="submit">Save</button>
-        <button type="button" onClick={onCancel}>
+        <button type="submit" disabled={isSaving}>
+          {isSaving ? "Saving..." : "Save"}
+        </button>
+        <button type="button" onClick={onCancel} disabled={isSaving}>
           Cancel
         </button>
       </div>
@@ -33,5 +37,4 @@ function CommentForm({ onSave, onCancel }: CommentFormProps) {
   );
 }
 
-
-export {CommentForm}
+export { CommentForm };

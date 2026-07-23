@@ -545,6 +545,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /reviews/my:
+    get:
+      tags:
+        - Reviews
+      summary: Get reviews created by me
+      description: Возвращает список всех запросов на ревью, созданных пользователем
+      operationId: getMyReviews
+
+      responses:
+        "200":
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Reviewer not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /reviewer/{reviewerId}:
     get:
       tags:
@@ -710,6 +746,275 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /comment:
+    post:
+      tags:
+        - Comments
+      summary: Create a comment on a patch
+      description: Создает комментарий к конкретному патчу в ревью
+      operationId: createComment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: Comment created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review patch not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /comments/review/{reviewId}:
+    get:
+      tags:
+        - Comments
+      summary: Get all comments for a review
+      description: Возвращает все комментарии для всех патчей в ревью
+      operationId: getCommentsByReviewId
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          description: ID ревью
+          schema:
+            type: integer
+            format: int64
+            example: 123
+      responses:
+        "200":
+          description: List of comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CommentResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /comments/patch/{reviewPatchId}:
+    get:
+      tags:
+        - Comments
+      summary: Get comments for a specific patch in a review
+      description: Возвращает все комментарии к конкретному патчу в ревью
+      operationId: getCommentsByReviewPatchId
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reviewPatchId
+          in: path
+          required: true
+          description: ID патча в ревью
+          schema:
+            type: integer
+            format: int64
+            example: 456
+      responses:
+        "200":
+          description: List of comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CommentResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Review patch not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /comment/{commentId}:
+    patch:
+      tags:
+        - Comments
+      summary: Update a comment
+      description: Обновляет текст комментария. Доступно только автору комментария
+      operationId: updateComment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          description: ID комментария
+          schema:
+            type: integer
+            format: int64
+            example: 789
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCommentRequest"
+      responses:
+        "200":
+          description: Comment updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Comment updated"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden - not the author
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Comment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      tags:
+        - Comments
+      summary: Delete a comment
+      description: Удаляет комментарий. Доступно только автору комментария
+      operationId: deleteComment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          description: ID комментария
+          schema:
+            type: integer
+            format: int64
+            example: 789
+      responses:
+        "200":
+          description: Comment deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Comment deleted"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden - not the author
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Comment not found
           content:
             application/json:
               schema:
@@ -947,10 +1252,11 @@ components:
           format: int64
           description: ID репозитория, который нужно ревьюить
           example: 789
-        authorName:
-          type: string
-          description: Почта автора
-          example: i.ivanov@email.com
+        authorId:
+          type: integer
+          format: int64
+          description: ID автора
+          example: 675
 
     ReviewResponse:
       type: object
@@ -978,10 +1284,11 @@ components:
           type: string
           description: Статус ревью (open/answered/cloded)
           example: "open"
-        authorName:
-          type: string
-          description: Почта автора
-          example: i.ivanov@email.com
+        authorId:
+          type: integer
+          format: int64
+          description: ID автора
+          example: 33
         createdAt:
           type: string
           format: date-time
@@ -1030,3 +1337,88 @@ components:
           description: Новый статус ревью
           enum: [open, in_progress, closed, rejected]
           example: "closed"
+
+    CreateCommentRequest:
+      type: object
+      required:
+        - reviewPatchId
+        - hunkIndex
+        - lineIndex
+        - text
+      properties:
+        reviewPatchId:
+          type: integer
+          format: int64
+          description: ID патча в ревью, к которому относится комментарий
+          example: 456
+        hunkIndex:
+          type: integer
+          description: Индекс ханка в файле патча
+          minimum: 0
+          example: 0
+        lineIndex:
+          type: integer
+          description: Индекс строки в ханке
+          minimum: 0
+          example: 5
+        text:
+          type: string
+          description: Текст комментария
+          minLength: 1
+          maxLength: 10000
+          example: "This line looks suspicious. Consider using a constant instead."
+
+    UpdateCommentRequest:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          description: Обновленный текст комментария
+          minLength: 1
+          maxLength: 10000
+          example: "Actually, this is fine. Please ignore my previous comment."
+
+    CommentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Уникальный ID комментария
+          example: 789
+        reviewPatchId:
+          type: integer
+          format: int64
+          description: ID патча в ревью
+          example: 456
+        authorId:
+          type: integer
+          format: int64
+          description: ID автора комментария
+          example: 123
+        authorEmail:
+          type: string
+          description: Email автора комментария
+          example: "john.doe@example.com"
+        hunkIndex:
+          type: integer
+          description: Индекс ханка в файле патча
+          example: 0
+        lineIndex:
+          type: integer
+          description: Индекс строки в ханке
+          example: 5
+        text:
+          type: string
+          description: Текст комментария
+          example: "This line looks suspicious. Consider using a constant instead."
+        createdAt:
+          type: string
+          format: date-time
+          description: Дата и время создания комментария
+        updatedAt:
+          type: string
+          format: date-time
+          description: Дата и время последнего обновления комментария

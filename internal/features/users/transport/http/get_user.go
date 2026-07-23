@@ -8,7 +8,7 @@ import (
 )
 
 type GetUserResponse struct {
-	ID    int    `json:"id"`
+	ID    int64    `json:"id"`
 	Email string `json:"email"`
 }
 

@@ -19,6 +19,10 @@ export const reviewsApi = {
     );
   },
 
+  async getMyReviews() {
+    return unwrapApiResponse(await apiClient.GET('/reviews/my', {}));
+  },
+
   async addPatch(patchHash: string, reviewRequestId: number) {
     return unwrapApiResponse(
       await apiClient.POST('/patch', {
@@ -44,8 +48,6 @@ export const reviewsApi = {
   },
 
   async getCurrentUserWithAuth(): Promise<User> {
-    return unwrapApiResponse(
-      await apiClient.GET('/user/me')
-    );
+    return unwrapApiResponse(await apiClient.GET('/user/me'));
   },
 };

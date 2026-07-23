@@ -15,6 +15,9 @@ import (
 	app_http_middleware "codeshare/internal/app/transport/http/middleware"
 	app_http_server "codeshare/internal/app/transport/http/server"
 
+	comments_repository "codeshare/internal/features/comments/repository"
+	comments_service "codeshare/internal/features/comments/service"
+	comments_transport "codeshare/internal/features/comments/transport"
 	patches_infra_pijul "codeshare/internal/features/patches/infrastructure"
 	patches_repository "codeshare/internal/features/patches/repository"
 	patches_service "codeshare/internal/features/patches/service"
@@ -104,6 +107,10 @@ func main() {
 		reviewsService,
 	)
 
+	commentsRepo := comments_repository.NewCommentsRepository(db)
+	commentsService := comments_service.NewCommentsService(commentsRepo, usersRepo)
+	commentsHandler := comments_transport.NewCommentsHTTPHandler(commentsService)
+
 	apiVersionRouter := app_http_server.NewAPIVersionRouter(
 		app_http_server.ApiVersion1,
 	)
@@ -112,6 +119,7 @@ func main() {
 	apiVersionRouter.RegisterRouter(projectsHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(patchesHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(reviewsHandler.Routes()...)
+	apiVersionRouter.RegisterRouter(commentsHandler.Routes()...)
 
 
 	httpServer := app_http_server.NewHTTPServer(
@@ -121,6 +129,7 @@ func main() {
 		app_http_middleware.Logger(logger),
 		app_http_middleware.Panic(),
 		app_http_middleware.Trace(),
+		app_http_middleware.Auth(tokenManager),
 	)
 
 	httpServer.RegisterAPIRouter(apiVersionRouter)

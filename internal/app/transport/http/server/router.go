@@ -10,7 +10,7 @@ type ApiVersion string
 var ApiVersion1 = ApiVersion("v1")
 
 type APIVersionRouter struct {
-	*http.ServeMux //роутер встраивает servermux а servermux инплементиует интерфейс http handler. а что httpl handler делает?
+	*http.ServeMux 
 	apiVersion     ApiVersion
 }
 

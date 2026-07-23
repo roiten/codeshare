@@ -40,6 +40,10 @@ func (rr *ReviewStorage) GetReviewsForReviewerById(ctx context.Context, reviewer
 	return rr.repo.GetReviewsForReviewerById(ctx, reviewerId)
 }
 	
+func (rr *ReviewStorage) GetMyReviews(ctx context.Context, userId int64) ([]domain.ReviewResponse, error) {
+	return rr.repo.GetReviewsForAuthorById(ctx, userId)
+}
+
 type ReviewRepository interface {
 	CreateReview(ctx context.Context, review domain.ReviewRequest) (domain.ReviewRequest, error)
 	GetReviewById(ctx context.Context, reviewId int64) (domain.ReviewResponse, error)
@@ -47,4 +51,5 @@ type ReviewRepository interface {
 	GetPatchesOnReview(ctx context.Context, reviewRequestId int64) ([]domain.ReviewPatch, error)
 	SetReviewStatus(ctx context.Context, reviewId int64, status string) error
 	GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error)
+	GetReviewsForAuthorById(ctx context.Context, userId int64) ([]domain.ReviewResponse, error)
 }

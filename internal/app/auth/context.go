@@ -15,8 +15,8 @@ func ContextWithUserID(ctx context.Context, userID int) context.Context {
 	return context.WithValue(ctx, userIDContextKey, userID)
 }
 
-func UserIDFromContext(ctx context.Context) (int, error) {
-	userID, ok := ctx.Value(userIDContextKey).(int)
+func UserIDFromContext(ctx context.Context) (int64, error) {
+	userID, ok := ctx.Value(userIDContextKey).(int64)
 	if !ok || userID == 0 {
 		return 0, fmt.Errorf("user id not found in context: %w", app_errors.ErrUnauthorized)
 	}

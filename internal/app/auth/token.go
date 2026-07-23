@@ -41,10 +41,10 @@ func NewTokenManager(config Config) *TokenManager {
 	}
 }
 
-func (m *TokenManager) NewAccessToken(userID int) (string, error) {
+func (m *TokenManager) NewAccessToken(userID int64) (string, error) {
 	now := time.Now().UTC()
 	claims := jwtClaims{
-		Subject:   strconv.Itoa(userID),
+		Subject:   strconv.FormatInt(userID, 10),
 		IssuedAt:  now.Unix(),
 		ExpiresAt: now.Add(m.ttl).Unix(),
 	}

@@ -7,7 +7,7 @@ import { markdown } from '@codemirror/lang-markdown';
 import { yaml } from '@codemirror/lang-yaml';
 import { go } from '@codemirror/legacy-modes/mode/go';
 import type { Extension } from '@codemirror/state';
-import type { PatchFile, PatchHunk } from '../../../../../../types';
+import type { PatchFile, PatchHunk } from '../../../../../../../review/types';
 import type { CodeLine, DisplayLine, PatchTreeNode } from './patchViewerTypes';
 
 function buildPatchTree(files: PatchFile[]): PatchTreeNode[] {

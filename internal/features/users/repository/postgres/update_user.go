@@ -7,7 +7,7 @@ import (
 
 func (r *UsersRepository) UpdatePassword(
 	ctx context.Context,
-	id int,
+	id int64,
 	passwordHash string,
 ) error {
 
@@ -29,7 +29,7 @@ func (r *UsersRepository) UpdatePassword(
 
 func (r *UsersRepository) UpdateEmail(
 	ctx context.Context,
-	id int,
+	id int64,
 	email string,
 ) (domain.User, error) {
 

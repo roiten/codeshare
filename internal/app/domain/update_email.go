@@ -7,11 +7,11 @@ import (
 )
 
 type UpdateEmail struct {
-	ID    int
+	ID    int64
 	Email string
 }
 
-func NewUpdateEmail(id int, email string) UpdateEmail {
+func NewUpdateEmail(id int64, email string) UpdateEmail {
 	return UpdateEmail{
 		ID:    id,
 		Email: email,

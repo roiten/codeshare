@@ -3,10 +3,11 @@ CREATE TABLE review_request (
     "title"  VARCHAR(120),
     "repository_id" BIGINT NOT NULL,
     "assigned_user_id" BIGINT,
-    "author_name" VARCHAR(120),
+    "author_id" BIGINT,
     "created_at"  TIMESTAMP NOT NULL DEFAULT NOW(),
     "status" VARCHAR(15) NOT NULL DEFAULT 'open',
-    FOREIGN KEY (assigned_user_id) REFERENCES "user"(id)
+    FOREIGN KEY (assigned_user_id) REFERENCES "user"(id),
+    FOREIGN KEY (author_id) REFERENCES "user"(id)
 );
 
 CREATE TABLE review_patch (
@@ -18,10 +19,11 @@ CREATE TABLE review_patch (
 
 CREATE TABLE review_comment (
     id BIGSERIAL PRIMARY KEY,
-    review_patch_id BIGINT NOT NULL REFERENCES review_request(id) ON DELETE CASCADE,
+    review_patch_id BIGINT NOT NULL REFERENCES review_patch(id) ON DELETE CASCADE,
     author_id BIGINT NOT NULL REFERENCES "user"(id),
     hunk_index INTEGER NOT NULL,
     line_index INTEGER NOT NULL,
     text TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );

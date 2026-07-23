@@ -18,7 +18,7 @@ func (rr *ReviewsRepository) CreateReview(ctx context.Context, review domain.Rev
 		title,
 		repository_id,
 		assigned_user_id,
-		author_name
+		author_id
 	)
 	VALUES ($1, $2, $3, $4)
 	RETURNING id;
@@ -30,7 +30,7 @@ func (rr *ReviewsRepository) CreateReview(ctx context.Context, review domain.Rev
 		review.Title,
 		review.RepositoryID,
 		review.AssigneeID,
-		review.AuthorName,
+		review.AuthorID,
 	).Scan(&review.ID)
 
 	if err != nil {
@@ -47,7 +47,7 @@ func (rr *ReviewsRepository) CreateReview(ctx context.Context, review domain.Rev
 
 func (rr *ReviewsRepository) GetReviewById(ctx context.Context, reviewId int64) (domain.ReviewResponse, error) {
     query := `
-        SELECT id, title, repository_id, assigned_user_id, author_name, status, created_at
+        SELECT id, title, repository_id, assigned_user_id, author_id, status, created_at
         FROM review_request
         WHERE id = $1
     `
@@ -58,7 +58,7 @@ func (rr *ReviewsRepository) GetReviewById(ctx context.Context, reviewId int64) 
         &review.Title,
         &review.RepositoryID,
         &review.AssigneeID, 
-		&review.AuthorName,
+		&review.AuthorID,
 		&review.Status,
 		&review.CreatedAt,
     )
@@ -156,7 +156,7 @@ func (rr *ReviewsRepository) SetReviewStatus(ctx context.Context, reviewId int64
 
 func (rr *ReviewsRepository) GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error) {
     query := `
-        SELECT id, title, repository_id, assigned_user_id, author_name, status, created_at
+        SELECT id, title, repository_id, assigned_user_id, author_id, status, created_at
         FROM review_request
         WHERE assigned_user_id = $1
         ORDER BY created_at DESC
@@ -176,7 +176,46 @@ func (rr *ReviewsRepository) GetReviewsForReviewerById(ctx context.Context, revi
             &review.Title,
             &review.RepositoryID,
             &review.AssigneeID,
-            &review.AuthorName,
+            &review.AuthorID,
+            &review.Status,
+            &review.CreatedAt,
+        )
+        if err != nil {
+            return nil, fmt.Errorf("failed to scan review: %w", err)
+        }
+        reviews = append(reviews, review)
+    }
+
+    if err = rows.Err(); err != nil {
+        return nil, fmt.Errorf("rows iteration error: %w", err)
+    }
+
+    return reviews, nil
+}
+
+func (rr *ReviewsRepository) GetReviewsForAuthorById(ctx context.Context, userId int64) ([]domain.ReviewResponse, error) {
+    query := `
+        SELECT id, title, repository_id, assigned_user_id, author_id, status, created_at
+        FROM review_request
+        WHERE author_id = $1
+        ORDER BY created_at DESC
+    `
+
+    rows, err := rr.db.QueryContext(ctx, query, userId)
+    if err != nil {
+        return nil, fmt.Errorf("failed to query reviews: %w", err)
+    }
+    defer rows.Close()
+
+    var reviews []domain.ReviewResponse
+    for rows.Next() {
+        var review domain.ReviewResponse
+        err := rows.Scan(
+            &review.ID,
+            &review.Title,
+            &review.RepositoryID,
+            &review.AssigneeID,
+            &review.AuthorID,
             &review.Status,
             &review.CreatedAt,
         )

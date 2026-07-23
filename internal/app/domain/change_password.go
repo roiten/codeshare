@@ -6,13 +6,13 @@ import (
 )
 
 type ChangePassword struct {
-	ID          int
+	ID          int64
 	OldPassword string
 	NewPassword string
 }
 
 func NewChangePassword(
-	id int,
+	id int64,
 	oldPassword string,
 	newPassword string,
 ) ChangePassword {

@@ -1,6 +1,7 @@
 package review_transport
 
 import (
+	"codeshare/internal/app/auth"
 	"codeshare/internal/app/domain"
 	app_logger "codeshare/internal/app/logger"
 	app_http_request "codeshare/internal/app/transport/http/request"
@@ -22,6 +23,7 @@ type ReviewService interface {
 	SetReviewStatus(ctx context.Context, reviewId int64, status string) error
 	GetPatchesOnReview(ctx context.Context, reviewId int64) ([]domain.ReviewPatch, error)
 	GetReviewsForReviewerById(ctx context.Context, reviewerId int64) ([]domain.ReviewResponse, error)
+	GetMyReviews(ctx context.Context, userId int64) ([]domain.ReviewResponse, error)
 }
 
 func NewReviesHTTPHandler(ReviewService ReviewService) *ReviewsHTTPHandler {
@@ -61,6 +63,11 @@ func (h *ReviewsHTTPHandler) Routes() []app_http_server.Route {
 			Method: http.MethodPatch,
 			Path: "/status/review/{reviewId}",
 			Handler: h.SetReviewStatus,
+		},
+		{
+			Method: http.MethodGet,
+			Path: "/reviews/my",
+			Handler: h.GetMyReviews,
 		},
 	}
 }
@@ -222,6 +229,26 @@ func (h *ReviewsHTTPHandler) GetReviewsByReviewerId(rw http.ResponseWriter, r *h
 	}
 
 	reviews, err := h.ReviewService.GetReviewsForReviewerById(ctx, reviewerId)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get review")
+		return
+	}
+
+	responseHandler.JSONResponse(reviews, http.StatusOK)
+}
+
+func (h *ReviewsHTTPHandler) GetMyReviews(rw http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	log := app_logger.FromContext(ctx)
+	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
+
+	userID, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "unauthorized")
+		return
+	}
+
+	reviews, err := h.ReviewService.GetMyReviews(ctx, userID)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to get review")
 		return

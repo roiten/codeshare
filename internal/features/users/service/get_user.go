@@ -8,7 +8,7 @@ import (
 
 func (s *UsersService) GetUserByID(
 	ctx context.Context,
-	userId int,
+	userId int64,
 ) (domain.User, error) {
 
 	user, err := s.usersRepository.GetUserByID(ctx, userId)

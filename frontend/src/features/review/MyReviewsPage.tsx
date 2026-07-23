@@ -5,8 +5,7 @@ function MyReviewsPage() {
     <main className={styles.page}>
       <h1>My review requests</h1>
       <p>
-        The backend endpoint for this list is not ready yet. The route is in
-        place, so this page can be wired to the API as soon as it appears.
+        Пока API эндпойнт не готов, но это дела времени. И буквально 10 минут
       </p>
     </main>
   );

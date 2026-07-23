@@ -1,5 +1,5 @@
 package domain
 
 var (
-	UninitID = -1
+	UninitID int64 = -1
 )

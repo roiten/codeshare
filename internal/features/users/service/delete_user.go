@@ -7,7 +7,7 @@ import (
 
 func (s *UsersService) DeleteUser(
 	ctx context.Context,
-	userId int,
+	userId int64,
 ) error {
 
 	if err := s.usersRepository.DeleteUser(ctx, userId); err != nil {

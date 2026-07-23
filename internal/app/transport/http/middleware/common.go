@@ -32,6 +32,19 @@ func RequestID() Middleware {
 func Auth(tokenManager *auth.TokenManager) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			publicPaths := []string{
+				"/api/v1/auth/register",
+				"/api/v1/auth/login",
+				"/api/v1/user/email/",
+			}
+			
+			for _, path := range publicPaths {
+				if strings.HasPrefix(r.URL.Path, path) {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+
 			ctx := r.Context()
 			log := app_logger.FromContext(ctx)
 			responseHandler := app_http_response.NewHTTPResponseHandler(log, w)

@@ -5,6 +5,8 @@ import { tokenStorage } from './shared/utils/tokenStorage';
 import { AssignedReview } from './features/review/view/AssignedReview/AssignedReview';
 import { ReviewPatchPage } from './features/review/ReviewPatchPage';
 import { MyReviewsPage } from './features/review/MyReviewsPage';
+import { ReviewRequestPage } from './features/review/ReviewRequestPage';
+
 import { AppLayout } from './shared/layout/AppLayout';
 
 function ProtectedRoute() {
@@ -26,16 +28,24 @@ function App() {
           <Route path="/repositories" element={<RepositoriesPage />} />
           <Route
             path="/repositories/:repositoryId/patches"
-            element={<RepositoriesPage mode="patches" />}
+            element={<RepositoriesPage />}
+          />
+
+          <Route path="/reviews/my" element={<AssignedReview mode="my" />} />
+
+          <Route
+            path="/reviews/assigned"
+            element={<AssignedReview mode="assigned" />}
+          />
+          <Route path="/reviews/:reviewId" element={<ReviewPatchPage />} />
+          <Route
+            path="/review/new/:repositoryId"
+            element={<ReviewRequestPage />}
           />
           <Route
-            path="/repositories/:repositoryId/review-request"
-            element={<RepositoriesPage mode="review-request" />}
+            path="/review"
+            element={<Navigate to="/reviews/assigned" replace />}
           />
-          <Route path="/reviews/my" element={<MyReviewsPage />} />
-          <Route path="/reviews/assigned" element={<AssignedReview />} />
-          <Route path="/reviews/assigned/:reviewId" element={<ReviewPatchPage />} />
-          <Route path="/review" element={<Navigate to="/reviews/assigned" replace />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/repositories" replace />} />

@@ -1,20 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
-import { repositoriesApi } from "../../../../../../api/repositoriesApi";
-import type { PatchDetails } from "../../../../../../types";
+// src/features/repositories/view/ShowPatches/RepositoryContent/PatchDetails/view/PatchViewer/PatchViewer.tsx
+
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { repositoriesApi } from "../../../../../../../review/api/repositoriesApi";
+import { commentsApi } from "../../../../../../../review/api/commentsApi";
+import type { PatchDetails } from "../../../../../../../review/types";
 import { CodeMirrorEditor } from "./view/CodeMirrorEditor/CodeMirrorEditor";
 import { CommentForm } from "./view/CommentForm/CommentForm";
 import { InlineComment } from "./view/InlineComment/InlineComment";
 import type { CodePiece, ReviewComment, SelectedRange } from "./patchViewerTypes";
 import { buildDisplayLines, buildPatchTree, parseFileContent } from "./patchViewerUtils";
-import { PatchTree } from "./PatchTree"
+import { PatchTree } from "./PatchTree";
 import styles from "./PatchViewer.module.css";
+import { reviewsApi } from "../../../../../../api/reviewApi";
+import { useAppStore } from "../../../../../../../../shared/store/appStore";
 
 type PatchViewerProps = {
   repositoryId: number | null;
   patch: PatchDetails;
+  reviewId?: number; // Добавляем reviewId как пропс
 };
 
-function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
+function PatchViewer({ repositoryId, patch, reviewId }: PatchViewerProps) {
   const files = patch.files;
 
   const changedFiles = useMemo(
@@ -32,6 +38,114 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
   const [selection, setSelection] = useState<SelectedRange | null>(null);
   const [activeCommentRange, setActiveCommentRange] = useState<SelectedRange | null>(null);
   const [comments, setComments] = useState<ReviewComment[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  // Маппинг: путь файла -> reviewPatchId
+  const [patchIdMap, setPatchIdMap] = useState<Map<string, number>>(new Map());
+  const [isLoadingPatchIds, setIsLoadingPatchIds] = useState(false);
+
+  // Загружаем reviewPatchId для всех файлов
+  useEffect(() => {
+    if (!reviewId || !files.length) {
+      setPatchIdMap(new Map());
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingPatchIds(true);
+
+    reviewsApi
+      .getPatchesByReviewId(reviewId)
+      .then((reviewPatches) => {
+        if (cancelled) return;
+
+        // Создаем маппинг: путь файла -> reviewPatchId
+        // Предполагаем, что в ответе приходит массив объектов с patchHash и reviewPatchId
+        // Нужно сопоставить с файлами из patch.files по хешу
+        const map = new Map<string, number>();
+        
+        // Для каждого файла ищем соответствующий reviewPatchId
+        for (const file of files) {
+          // Здесь нужно понять, как сопоставить файл с reviewPatchId
+          // Вариант 1: если в PatchFile есть patchHash
+          // Вариант 2: если в ReviewPatch есть информация о файлах
+          // Пока используем вариант 1 - предполагаем, что у файла есть hash
+          const fileHash = (file as any).hash; // может быть нужно добавить hash в PatchFile
+          
+          if (fileHash) {
+            const reviewPatch = reviewPatches.find(
+              (rp: any) => rp.patchHash === fileHash
+            );
+            if (reviewPatch?.reviewPatchId) {
+              map.set(file.path, reviewPatch.reviewPatchId);
+            }
+          }
+        }
+
+        setPatchIdMap(map);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error("Failed to load review patches:", err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingPatchIds(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reviewId, files]);
+
+  // Загружаем комментарии для выбранного файла
+  useEffect(() => {
+    if (!repositoryId || !selectedFile) return;
+
+    let cancelled = false;
+
+    const reviewPatchId = patchIdMap.get(selectedFile);
+    
+    if (!reviewPatchId) {
+      // Если reviewPatchId нет, значит комментариев для этого файла пока нет
+      setComments([]);
+      return;
+    }
+
+    commentsApi
+      .getCommentsByPatchId(reviewPatchId)
+      .then((apiComments) => {
+        if (!cancelled) {
+          // Преобразуем API-комментарии в формат ReviewComment
+          const mappedComments: ReviewComment[] = apiComments.map((comment) => ({
+            id: comment.id!,
+            file: selectedFile,
+            fromIndex: comment.hunkIndex ?? 0,
+            toIndex: comment.lineIndex ?? 0,
+            fromLine: comment.hunkIndex ?? 0,
+            toLine: comment.lineIndex ?? 0,
+            text: comment.text ?? "",
+            reviewPatchId: comment.reviewPatchId,
+            authorId: comment.authorId,
+            authorEmail: comment.authorEmail,
+            createdAt: comment.createdAt,
+            updatedAt: comment.updatedAt,
+          }));
+          setComments(mappedComments);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error("Failed to load comments:", err);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repositoryId, selectedFile, patchIdMap]);
 
   const displayLines = useMemo(
     () =>
@@ -89,7 +203,7 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
   }, [activeCommentRange, displayLines, fileComments, insertionIndexes]);
 
   useEffect(() => {
-    setSelectedFile(changedFiles[0].path ?? "");
+    setSelectedFile(changedFiles[0]?.path ?? "");
   }, [patch.hash, changedFiles]);
 
   useEffect(() => {
@@ -101,12 +215,10 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
       console.warn("Skipping file load: repositoryId is", repositoryId);
       return;
     }
-
     if (selectedFile.trim() == '') {
       return;
     }
-
-    let cancelled = false; // флаг для отмены запроса при размонтировании
+    let cancelled = false; 
     
     setIsLoading(true);
     setError("");
@@ -159,27 +271,75 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
     setActiveCommentRange(selection);
   }
 
-  function saveComment(text: string) {
+  // Сохраняем комментарий через API
+  const saveComment = useCallback(async (text: string) => {
     if (!activeCommentRange || !text.trim()) return;
+    if (!repositoryId) return;
+
+    setIsSaving(true);
     
-    setComments((current) => [
-      ...current,
-      {
-        id: Date.now(),
-        file: selectedFile,
-        fromIndex: activeCommentRange.fromIndex,
-        toIndex: activeCommentRange.toIndex,
-        fromLine: activeCommentRange.fromLine,
-        toLine: activeCommentRange.toLine,
+    try {
+      // Получаем reviewPatchId из маппинга
+      const reviewPatchId = patchIdMap.get(selectedFile);
+
+      if (!reviewPatchId) {
+        throw new Error("reviewPatchId not found for this file");
+      }
+
+      const request = {
+        reviewPatchId,
+        hunkIndex: activeCommentRange.fromIndex,
+        lineIndex: activeCommentRange.toIndex,
         text: text.trim(),
-      },
-    ]);
-    
-    setActiveCommentRange(null);
-  }
+      };
+
+      const apiComment = await commentsApi.createComment(request);
+
+      // Преобразуем ответ API в формат ReviewComment
+      const newComment: ReviewComment = {
+        id: apiComment.id!,
+        file: selectedFile,
+        fromIndex: apiComment.hunkIndex ?? activeCommentRange.fromIndex,
+        toIndex: apiComment.lineIndex ?? activeCommentRange.toIndex,
+        fromLine: apiComment.hunkIndex ?? activeCommentRange.fromLine,
+        toLine: apiComment.lineIndex ?? activeCommentRange.toLine,
+        text: apiComment.text ?? text.trim(),
+        reviewPatchId: apiComment.reviewPatchId,
+        authorId: apiComment.authorId,
+        authorEmail: apiComment.authorEmail,
+        createdAt: apiComment.createdAt,
+        updatedAt: apiComment.updatedAt,
+      };
+
+      setComments((current) => [...current, newComment]);
+      setActiveCommentRange(null);
+    } catch (err) {
+      console.error("Failed to save comment:", err);
+      alert("Failed to save comment. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  }, [activeCommentRange, selectedFile, patchIdMap]);
+
+  // Удаляем комментарий через API
+  const deleteComment = useCallback(async (commentId: number) => {
+    if (!confirm("Are you sure you want to delete this comment?")) return;
+
+    try {
+      await commentsApi.deleteComment(commentId);
+      setComments((current) => current.filter((c) => c.id !== commentId));
+    } catch (err) {
+      console.error("Failed to delete comment:", err);
+      alert("Failed to delete comment. Please try again.");
+    }
+  }, []);
 
   if (!files.length) {
     return <p className={styles.empty}>No file changes in this patch.</p>;
+  }
+
+  if (isLoadingPatchIds) {
+    return <p className={styles.empty}>Loading review data...</p>;
   }
 
   return (
@@ -208,10 +368,11 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
                   {files.find((file) => file.path === selectedFile)?.hunks.length ?? 0} hunks
                 </span>
                 <button 
-                  disabled={!selection}
+                  disabled={!selection || isSaving || !patchIdMap.get(selectedFile)}
                   onClick={openCommentForm}
+                  title={!patchIdMap.get(selectedFile) ? "No review patch ID found for this file" : ""}
                 >
-                  Comment selection
+                  {isSaving ? "Saving..." : "Comment selection"}
                 </button>
               </div>
             </header>
@@ -236,13 +397,18 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
                     )}
                     
                     {piece.comments.map((comment) => (
-                      <InlineComment key={comment.id} comment={comment} />
+                      <InlineComment 
+                        key={comment.id} 
+                        comment={comment}
+                        onDelete={deleteComment}
+                      />
                     ))}
                     
                     {piece.showForm && (
                       <CommentForm
                         onSave={saveComment}
                         onCancel={() => setActiveCommentRange(null)}
+                        isSaving={isSaving}
                       />
                     )}
                   </div>

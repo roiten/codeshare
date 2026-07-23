@@ -1,14 +1,16 @@
-import { useSyncExternalStore } from "react";
-import type { Repository } from "../../features/repositories/types";
+import { useSyncExternalStore } from 'react';
+import type { Repository } from '../../features/repositories/types';
 
 type AppState = {
   selectedRepository: Repository | null;
   selectedPatchHash: string;
+  selectedReviewId: number | null;
 };
 
 const state: AppState = {
   selectedRepository: null,
-  selectedPatchHash: "",
+  selectedPatchHash: '',
+  selectedReviewId: null,
 };
 
 const listeners = new Set<() => void>();
@@ -35,7 +37,7 @@ function useAppStore<T>(selector: (current: AppState) => T): T {
   return useSyncExternalStore(
     subscribe,
     () => selector(getSnapshot()),
-    () => selector(getSnapshot()),
+    () => selector(getSnapshot())
   );
 }
 
@@ -43,11 +45,14 @@ const appStoreActions = {
   selectRepository(repository: Repository | null) {
     setState({
       selectedRepository: repository,
-      selectedPatchHash: "",
+      selectedPatchHash: '',
     });
   },
   selectPatch(hash: string) {
     setState({ selectedPatchHash: hash });
+  },
+  selectReview(reviewId: number) {
+    setState({ selectedReviewId: reviewId });
   },
 };
 

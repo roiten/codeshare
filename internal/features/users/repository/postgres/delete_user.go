@@ -4,7 +4,7 @@ import "context"
 
 func (r *UsersRepository) DeleteUser(
 	ctx context.Context,
-	id int,
+	id int64,
 ) error {
 
 	_, err := r.db.ExecContext(

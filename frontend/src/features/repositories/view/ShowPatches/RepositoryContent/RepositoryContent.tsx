@@ -3,6 +3,7 @@ import { PatchList } from "./PatchList/PatchList";
 import { PatchDetailsView } from "./PatchDetails/PatchDetails";
 import styles from "./RepositoryContent.module.css";
 import Dropdown from "../../../../../shared/components/Dropdown/Dropdown";
+import { useNavigate } from "react-router-dom";
 
 type RepositoryContentProps = {
   repository: Repository | null;
@@ -23,6 +24,8 @@ function RepositoryContent({
   patchList,
   details,
 }: RepositoryContentProps) {
+  const navigate = useNavigate();
+
   if (!repository) {
     return (
       <section className={styles.content}>
@@ -44,8 +47,9 @@ function RepositoryContent({
           />
           <span>Patches</span>
         </div>
-      </header>
-      
+        <a onClick={() => navigate(`/review/new/${repository.id}`)}>Create review request</a>
+      </header>      
+
       {
         patchList.error && 
         <p className={styles.error}>
