@@ -11,10 +11,10 @@ interface ReviewFiltersProps {
 
 export function ReviewFilters({ activeFilter, counts, onFilterChange }: ReviewFiltersProps) {
   const filters: { key: FilterType; label: string }[] = [
-    { key: 'all', label: 'все' },
-    { key: 'open', label: 'открытые' },
-    { key: 'answered', label: 'отвеченные' },
-    { key: 'closed', label: 'закрытые' },
+    { key: 'all', label: 'all' },
+    { key: 'open', label: 'open' },
+    { key: 'answered', label: 'answered' },
+    { key: 'closed', label: 'closed' },
   ];
 
   return (

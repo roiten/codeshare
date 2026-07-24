@@ -118,7 +118,9 @@ function ReviewPatchPage({ reviewId: reviewIdProp }: ReviewPatchPageProps) {
   }
 
   if (!repository) {
-    return <main className={styles.page}>Loading review...</main>;
+    return <main className={styles.page}>
+      {/* Loading review... */}
+      </main>;
   }
 
   return (

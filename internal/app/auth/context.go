@@ -11,8 +11,8 @@ type contextKey string
 
 const userIDContextKey contextKey = "auth_user_id"
 
-func ContextWithUserID(ctx context.Context, userID int) context.Context {
-	return context.WithValue(ctx, userIDContextKey, userID)
+func ContextWithUserID(ctx context.Context, userID int64) context.Context {
+    return context.WithValue(ctx, userIDContextKey, userID)
 }
 
 func UserIDFromContext(ctx context.Context) (int64, error) {

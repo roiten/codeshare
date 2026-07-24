@@ -8,8 +8,10 @@ type Comment struct {
 	ID           int64     `json:"id"`
 	ReviewPatchID int64    `json:"reviewPatchId"`
 	AuthorID     int64     `json:"authorId"`
-	HunkIndex    int       `json:"hunkIndex"`
-	LineIndex    int       `json:"lineIndex"`
+	HunkIndex    int       `json:"hunkIndex"` //fromLine
+	LineIndex    int       `json:"lineIndex"` //toLine
+	//fromChar
+	//toChar
 	Text         string    `json:"text"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`

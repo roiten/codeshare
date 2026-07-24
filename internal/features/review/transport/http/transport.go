@@ -82,7 +82,6 @@ type CreateReviewRequest struct {
 	Title    string  `json:"title" validate:"required,min=3,max=60"`
 	AssignedId int64 `json:"assignedId" validate:"required"`
 	RepositoryId int64 `json:"repositoryId" validate:"required"`
-	AuthorName string `json:"authorName" validate:"omitempty"`
 }
 
 func (h *ReviewsHTTPHandler) CreateReview(rw http.ResponseWriter, r *http.Request)  {
@@ -96,7 +95,13 @@ func (h *ReviewsHTTPHandler) CreateReview(rw http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	domainReviewRequest := createReviewDomainFromDTO(request)
+	userId, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to get authorized user")
+		return
+	}
+
+	domainReviewRequest := createReviewDomainFromDTO(request, userId)
 	domainReviewRequestCreated, err := h.ReviewService.CreateReview(ctx, domainReviewRequest)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to create review request")
@@ -106,13 +111,13 @@ func (h *ReviewsHTTPHandler) CreateReview(rw http.ResponseWriter, r *http.Reques
 	responseHandler.JSONResponse(domainReviewRequestCreated, http.StatusCreated)
 }
 
-func createReviewDomainFromDTO(dto CreateReviewRequest) domain.ReviewRequest {
+func createReviewDomainFromDTO(dto CreateReviewRequest, userId int64) domain.ReviewRequest {
 	return domain.NewReviewRequest(
 		-1,
 		dto.Title,
 		dto.AssignedId,
 		dto.RepositoryId,
-		dto.AuthorName,
+		userId,
 	)
 }
 

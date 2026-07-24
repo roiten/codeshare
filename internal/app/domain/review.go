@@ -10,10 +10,10 @@ type ReviewRequest struct {
     Title        string `json:"title"`        
     RepositoryID int64   `json:"repositoryId"` 
     AssigneeID   int64   `json:"assigneeId"`  
-	AuthorID string `json:"authorId"`
+	AuthorID int64 `json:"authorId"`
 }
 
-func NewReviewRequest(id int64, title string, assignedId int64, repositoryId int64, authorId string) ReviewRequest {
+func NewReviewRequest(id int64, title string, assignedId int64, repositoryId int64, authorId int64) ReviewRequest {
 	return ReviewRequest{
 		ID:           id,
 		Title: title,
@@ -32,7 +32,7 @@ type ReviewResponse struct {
     Title        string `json:"title"`        
     RepositoryID int64   `json:"repositoryId"` 
     AssigneeID   int64   `json:"assigneeId"`  
-	AuthorID string `json:"authorId"`
+	AuthorID int64 `json:"authorId"`
 	Status string `json:"status"`
 	CreatedAt time.Time `json:"createdAt"`
 }

@@ -1,5 +1,3 @@
-// src/features/review/view/ShowPatches/RepositoryContent/PatchDetails/view/PatchViewer/PatchViewer.tsx
-
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { repositoriesApi } from "../../../../../../../review/api/repositoriesApi";
 import { commentsApi } from "../../../../../../../review/api/commentsApi";
@@ -16,7 +14,7 @@ import { useAppStore } from "../../../../../../../../shared/store/appStore";
 
 type PatchViewerProps = {
   repositoryId: number | null;
-  patch: PatchDetails; // У patch есть hash на верхнем уровне
+  patch: PatchDetails; 
 };
 
 function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
@@ -40,11 +38,9 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
   const [isSaving, setIsSaving] = useState(false);
   const selectedReviewId = useAppStore((state) => state.selectedReviewId);
   
-  // Маппинг: хеш патча -> reviewPatchId
   const [patchIdMap, setPatchIdMap] = useState<Map<string, number>>(new Map());
   const [isLoadingPatchIds, setIsLoadingPatchIds] = useState(false);
 
-  // Загружаем reviewPatchId для всех патчей в ревью
   useEffect(() => {
     if (selectedReviewId == null) {
       setPatchIdMap(new Map());
@@ -60,14 +56,13 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
         if (cancelled) return;
 
         const map = new Map<string, number>();
-        // reviewPatches - массив ReviewPatch с patchHash и reviewPatchId
         for (const rp of reviewPatches as any[]) {
           if (rp.patchHash && rp.reviewPatchId) {
             map.set(rp.patchHash, rp.reviewPatchId);
           }
         }
         setPatchIdMap(map);
-        console.log("✅ Patch ID map loaded:", map);
+        console.log("Patch ID map loaded:", map);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -85,13 +80,11 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
     };
   }, [selectedReviewId]);
 
-  // Загружаем комментарии для выбранного файла
   useEffect(() => {
     if (!repositoryId || !selectedFile) return;
 
     let cancelled = false;
 
-    // Используем хеш патча из верхнего уровня объекта patch
     const patchHash = patch.hash;
     
     if (!patchHash) {
@@ -266,7 +259,6 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
     setActiveCommentRange(selection);
   }
 
-  // Сохраняем комментарий через API
   const saveComment = useCallback(async (text: string) => {
     if (!activeCommentRange || !text.trim()) return;
     if (!repositoryId) return;
@@ -274,7 +266,6 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
     setIsSaving(true);
     
     try {
-      // Используем хеш патча из верхнего уровня
       const patchHash = patch.hash;
       
       if (!patchHash) {
@@ -323,7 +314,6 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
     }
   }, [activeCommentRange, patch.hash, patchIdMap]);
 
-  // Удаляем комментарий через API
   const deleteComment = useCallback(async (commentId: number) => {
     if (!confirm("Are you sure you want to delete this comment?")) return;
 
@@ -341,7 +331,8 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
   }
 
   if (isLoadingPatchIds) {
-    return <p className={styles.empty}>Loading review data...</p>;
+    return 
+    // <p className={styles.empty}>Loading review data...</p>;
   }
 
   return (
@@ -379,7 +370,10 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
             </header>
 
             {error && <p className={styles.error}>{error}</p>}
-            {isLoading && <p className={styles.empty}>Loading file...</p>}
+            {isLoading 
+            // && 
+            // <p className={styles.empty}>Loading file...</p>
+            }
             
             {!isLoading && !error && content && (
               <div className={styles.editorShell}>

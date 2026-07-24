@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { usersApi } from "./api/usersApi";
 import Dropdown from "../../shared/components/Dropdown/Dropdown";
 import type { components } from "../../../api/schema";
@@ -6,7 +7,6 @@ import styles from "./ReviewRequestPage.module.css";
 import { repositoriesApi } from "./api/repositoriesApi";
 import { Repository } from "./types";
 import { reviewsApi } from "./api/reviewApi";
-import { useNavigate } from "react-router-dom";
 
 type User = components["schemas"]["User"];
 type Patch = components["schemas"]["Patch"];
@@ -16,11 +16,11 @@ type Option = {
   value?: string;
 };
 
-type ReviewRequestPageProps = {
-  repository: Repository | null;
-}
-
-function ReviewRequestPage({repository}: ReviewRequestPageProps) {
+function ReviewRequestPage() {
+  const { repositoryId } = useParams<{ repositoryId: string }>();
+  const [repository, setRepository] = useState<Repository | null>(null);
+  const [repositoryLoading, setRepositoryLoading] = useState(true);
+  
   const [text, setText] = useState<string>("");
   const [assignee, setAssignee] = useState<string>("");
   const [possibleAssignee, setPossibleAssignee] = useState<User[] | null>(null);
@@ -35,7 +35,31 @@ function ReviewRequestPage({repository}: ReviewRequestPageProps) {
   
   const debounceTimerRef = useRef<number | null>(null);
 
-  const navigate = useNavigate()
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!repositoryId) {
+      setRepositoryLoading(false);
+      return;
+    }
+
+    setRepositoryLoading(true);
+    repositoriesApi.getAll()
+      .then(repos => {
+        const found = repos.find(r => r.id === Number(repositoryId));
+        setRepository(found || null);
+        if (!found) {
+          console.warn(`Repository with id ${repositoryId} not found`);
+        }
+      })
+      .catch(error => {
+        console.error("Error fetching repository:", error);
+        setRepository(null);
+      })
+      .finally(() => {
+        setRepositoryLoading(false);
+      });
+  }, [repositoryId]);
 
   useEffect(() => {
     if (!repository) return;
@@ -192,21 +216,36 @@ function ReviewRequestPage({repository}: ReviewRequestPageProps) {
 
   const handleCreateReview = async () => {
     if (assignee && repository) {
-      // const creator = await usersApi.getCurrentUserWithAuth()
-      return await reviewsApi.create(text, Number(assignee), repository?.id)
+      return await reviewsApi.create(text, Number(assignee), repository.id);
     }
-    return null
-  }
+    return null;
+  };
 
   const handleAddPatch = async (reviewId: number) => {
     for (const patch of selectedPatches) {
       await reviewsApi.addPatch(patch.hash, reviewId);
     }
+  };
+
+  if (repositoryLoading) {
+    return (
+      <div className={styles.reviewRequest}>
+        {/* <span className={styles.title}>Loading repository...</span> */}
+      </div>
+    );
+  }
+
+  if (!repository) {
+    return (
+      <div className={styles.reviewRequest}>
+        <span className={styles.title}>Repository not found</span>
+      </div>
+    );
   }
 
   return (
     <div className={styles.reviewRequest}>
-      <span className={styles.title}>New review request</span>
+      <span className={styles.title}>New review request for {repository.cache_name}</span>
 
       <form onSubmit={handleSubmit} className={styles.form}>
         <div className={styles.textareaRow}>

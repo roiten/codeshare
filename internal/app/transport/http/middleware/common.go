@@ -67,7 +67,7 @@ func Auth(tokenManager *auth.TokenManager) Middleware {
 				return
 			}
 
-			ctx = auth.ContextWithUserID(ctx, claims.UserID)
+			ctx = auth.ContextWithUserID(ctx, int64(claims.UserID))
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

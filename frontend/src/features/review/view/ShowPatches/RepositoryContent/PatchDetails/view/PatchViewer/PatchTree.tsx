@@ -1,5 +1,5 @@
 import type { PatchTreeNode } from "./patchViewerTypes";
-import styles from "./PatchViewer.module.css";
+import styles from "./PatchTree.module.css";
 
 type PatchTreeProps = {
   nodes: PatchTreeNode[];
@@ -19,15 +19,16 @@ function PatchTree({
   depth = 0,
 }: PatchTreeProps) {
   return (
-    <ul>
+    <ul className={styles.patchTree}>
       {nodes.map((node) => {
         const isCollapsed = collapsedDirectories.has(node.path);
 
         return (
-          <li key={node.path}>
+          <li key={node.path} className={styles.patchTreeItem}>
             {node.isDirectory ? (
               <button
                 onClick={() => onToggleDirectory(node.path)}
+                className={styles.patchTreeButton}
               >
                 <span>
                   {isCollapsed 
@@ -38,7 +39,10 @@ function PatchTree({
                 {node.name}
               </button>
             ) : (
-              <button onClick={() => onSelectFile(node.path)}>
+              <button 
+                onClick={() => onSelectFile(node.path)}
+                className={styles.patchTreeButton}
+                >
                 {node.name}
               </button>
             )}

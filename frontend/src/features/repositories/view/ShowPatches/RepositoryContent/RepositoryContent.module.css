@@ -20,7 +20,7 @@
 }
 
 .contentHeader h2::before {
-  content: "> ";
+  content: '> ';
   color: var(--color-primary);
 }
 
@@ -54,6 +54,17 @@
   color: var(--color-error);
   font-size: var(--font-meta);
   white-space: pre-wrap;
+}
+
+.createReviewBtn {
+  color: white;
+  padding: 10px;
+  background: #2563eb;
+  border-radius: 5px;
+}
+
+.createReviewBtn:hover {
+  cursor: pointer;
 }
 
 @media (max-width: 900px) {

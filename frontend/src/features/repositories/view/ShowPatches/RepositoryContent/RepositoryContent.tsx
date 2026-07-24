@@ -41,13 +41,9 @@ function RepositoryContent({
       <header className={styles.contentHeader}>
         <div>
           <h2>{repository.cache_name}</h2>
-          <Dropdown 
-            title="channel" 
-            options={[{ title: "main" }, { title: "dev" }]} 
-          />
           <span>Patches</span>
         </div>
-        <a onClick={() => navigate(`/review/new/${repository.id}`)}>Create review request</a>
+        <a className={styles.createReviewBtn} onClick={() => navigate(`/review/new/${repository.id}`)}>Create review request</a>
       </header>      
 
       {

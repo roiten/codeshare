@@ -11,7 +11,7 @@ type Patch = components["schemas"]["ReviewPatch"];
 type ReviewMode = "assigned" | "my";
 
 function useReviews(mode: ReviewMode, reviewerId: number | null) {
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<Review[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -34,7 +34,7 @@ function useReviews(mode: ReviewMode, reviewerId: number | null) {
         }
         
         console.log("data:", data);
-        setReviews(data as Review[]);
+        setReviews(data as Review[] | null);
       } catch (err) {
         console.error(`Failed to fetch ${mode} reviews:`, err);
         setError(err instanceof Error ? err : new Error("Неизвестная ошибка"));
@@ -52,6 +52,7 @@ function useReviews(mode: ReviewMode, reviewerId: number | null) {
 
   return { reviews, isLoading, error };
 }
+
 type AssignedReviewProps = {
   mode: ReviewMode;
 }
@@ -82,40 +83,62 @@ function AssignedReview({mode}: AssignedReviewProps) {
   const [patchesMap, setPatchesMap] = useState<Record<number, Patch[]>>({});
 
   useEffect(() => {
-    reviews.forEach(review => {
-      if (review.id && !patchesMap[review.id]) {
-        reviewsApi.getPatchesByReviewId(review.id)
-          .then(data => {
-            setPatchesMap(prev => ({ ...prev, [review.id!]: data as Patch[] }));
-          })
-          .catch(err => {
-            console.error(`Failed to fetch patches for review ${review.id}`, err);
-          });
-      }
-    });
+    if (reviews) {
+      reviews.forEach(review => {
+        if (review.id && !patchesMap[review.id]) {
+          reviewsApi.getPatchesByReviewId(review.id)
+            .then(data => {
+              setPatchesMap(prev => ({ ...prev, [review.id!]: data as Patch[] }));
+            })
+            .catch(err => {
+              console.error(`Failed to fetch patches for review ${review.id}`, err);
+            });
+        }
+      });
+    }
   }, [reviews, patchesMap]);
 
-  const filteredReviews = reviews.filter(review => {
+  const filteredReviews = reviews ? reviews.filter(review => {
     if (activeFilter === 'all') return true;
     return review.status?.toLowerCase() === activeFilter;
-  });
+  }) : [];
 
   const counts = {
-    all: reviews.length,
-    open: reviews.filter(r => r.status?.toLowerCase() === 'open').length,
-    answered: reviews.filter(r => r.status?.toLowerCase() === 'answered').length,
-    closed: reviews.filter(r => r.status?.toLowerCase() === 'closed').length,
+    all: reviews ? reviews.length : 0,
+    open: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'open').length : 0,
+    answered: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'answered').length : 0,
+    closed: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'closed').length : 0,
   };
 
   if (isLoading) {
-    return <div className={styles.container}>Загрузка данных...</div>;
+    return <div className={styles.container}>
+      {/* Загрузка данных... */}
+      </div>;
   }
 
   if (error) {
     return <div className={styles.container}>Ошибка загрузки: {error.message}</div>;
   }
 
-  const title = mode === 'assigned' ? 'Назначенные код-ревью' : 'Мои код-ревью';
+  if (reviews === null) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.header}>
+          <h1>{mode === 'assigned' ? 'Assigned code-review' : 'My reviews'}</h1>
+        </div>
+        <div className={styles.reviewList}>
+          <div className={styles.reviewItem}>
+            <span className={styles.meta}>Can't find code-review. Maybe they didn't created</span>
+          </div>
+        </div>
+        <div className={styles.footer}>
+          0 refs
+        </div>
+      </div>
+    );
+  }
+
+  const title = mode === 'assigned' ? 'Assigned code-review' : 'My reviews';
 
   return (
     <div className={styles.container}>
@@ -140,7 +163,7 @@ function AssignedReview({mode}: AssignedReviewProps) {
           ))
         ) : (
           <div className={styles.reviewItem}>
-            <span className={styles.meta}>Нет ревью для отображения</span>
+            <span className={styles.meta}>Don't have review dor demonstration </span>
           </div>
         )}
       </div>

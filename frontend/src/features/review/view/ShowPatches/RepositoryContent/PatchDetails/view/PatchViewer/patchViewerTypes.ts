@@ -1,5 +1,3 @@
-// src/features/repositories/view/ShowPatches/RepositoryContent/PatchDetails/view/PatchViewer/patchViewerTypes.ts
-
 import type { PatchFile } from '../../../../../../../review/types';
 
 interface CodeLine {

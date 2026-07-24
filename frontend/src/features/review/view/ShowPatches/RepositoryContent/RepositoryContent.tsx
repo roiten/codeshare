@@ -38,10 +38,6 @@ function RepositoryContent({
       <header className={styles.contentHeader}>
         <div>
           <h2>{repository.cache_name}</h2>
-          <Dropdown 
-            title="channel" 
-            options={[{ title: "main" }, { title: "dev" }]} 
-          />
           <span>Patches</span>
         </div>
       </header>
@@ -57,7 +53,7 @@ function RepositoryContent({
         patchList.patches === null &&
         !patchList.error && (
           <p className={styles.placeholder}>
-            Loading patches...
+            {/* Loading patches... */}
           </p>
         )
       }
