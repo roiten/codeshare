@@ -16,6 +16,7 @@ interface SelectedRange {
   toIndex: number;
   fromLine: number;
   toLine: number;
+  //TODO: fromChar/toChar
 }
 
 interface ReviewComment extends SelectedRange {

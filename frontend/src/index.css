@@ -9,6 +9,7 @@
   --color-error: #b91c1c;
   --color-hover: #eff6ff;
   --color-focus: rgba(37, 99, 235, 0.22);
+  --space-0-5: 2px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -25,7 +26,7 @@
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
-    "Segoe UI",
+    'Segoe UI',
     sans-serif;
   color: var(--color-text);
   background: var(--color-background);

@@ -4,7 +4,6 @@ import { RepositoriesPage } from './features/repositories/RepositoriesPage';
 import { tokenStorage } from './shared/utils/tokenStorage';
 import { AssignedReview } from './features/review/view/AssignedReview/AssignedReview';
 import { ReviewPatchPage } from './features/review/ReviewPatchPage';
-import { MyReviewsPage } from './features/review/MyReviewsPage';
 import { ReviewRequestPage } from './features/review/ReviewRequestPage';
 
 import { AppLayout } from './shared/layout/AppLayout';

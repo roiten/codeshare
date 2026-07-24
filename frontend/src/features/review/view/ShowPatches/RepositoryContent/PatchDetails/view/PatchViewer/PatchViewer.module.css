@@ -2,7 +2,6 @@
   display: grid;
   grid-template-columns: minmax(180px, 240px) 1fr;
   min-height: 0;
-  margin-top: var(--space-4);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
 }

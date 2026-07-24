@@ -2,14 +2,15 @@
   min-width: 0;
   padding: var(--space-5) var(--space-6);
   background: var(--color-background);
+  overflow-y: scroll;
 }
 
 .contentHeader {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
+  padding: var(--space-3);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -20,7 +21,7 @@
 }
 
 .contentHeader h2::before {
-  content: "> ";
+  content: '> ';
   color: var(--color-primary);
 }
 

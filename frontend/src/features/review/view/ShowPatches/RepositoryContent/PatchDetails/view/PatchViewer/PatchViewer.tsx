@@ -62,7 +62,6 @@ function PatchViewer({ repositoryId, patch }: PatchViewerProps) {
           }
         }
         setPatchIdMap(map);
-        console.log("Patch ID map loaded:", map);
       })
       .catch((err) => {
         if (!cancelled) {
