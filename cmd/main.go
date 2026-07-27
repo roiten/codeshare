@@ -76,13 +76,12 @@ func main() {
 
 	projectsCloner := projects_infra_pijul.NewCloner("./repositories")
 	projectsRepo := projects_repository.NewProjectsRepository(db)
-	projectsStorage := projects_service.NewRepositoryStorage(
-		projectsCloner,
-		projectsRepo,
-	)
+
 	projectsService := projects_service.NewService(
-		projectsStorage,
+		projectsRepo,
+		projectsCloner,
 	)
+
 	projectsHandler := projects_transport.NewRepositoriesHTTPHandler(
 		logger,
 		projectsService,
@@ -120,7 +119,6 @@ func main() {
 	apiVersionRouter.RegisterRouter(patchesHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(reviewsHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(commentsHandler.Routes()...)
-
 
 	httpServer := app_http_server.NewHTTPServer(
 		app_http_server.NewConfigMust(),

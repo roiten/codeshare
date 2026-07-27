@@ -1,4 +1,0 @@
-default_remote = "https://nest.pijul.com/pijul/manual"
-
-[hooks]
-record = []

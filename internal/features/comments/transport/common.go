@@ -62,8 +62,10 @@ func (h *CommentsHTTPHandler) Routes() []app_http_server.Route {
 
 type CreateCommentRequest struct {
 	ReviewPatchID int64  `json:"reviewPatchId" validate:"required"`
-	HunkIndex     int    `json:"hunkIndex" validate:"required,gte=0"`
-	LineIndex     int    `json:"lineIndex" validate:"required,gte=0"`
+	FromLine     int    `json:"fromLine" validate:"required,gte=0"`
+	ToLine     int    `json:"toLine" validate:"required,gte=0"`
+	FromChar     int    `json:"fromChar" validate:"required,gte=0"`
+	ToChar     int    `json:"toChar" validate:"required,gte=0"`
 	Text          string `json:"text" validate:"required,min=1,max=10000"`
 }
 
@@ -87,8 +89,10 @@ func (h *CommentsHTTPHandler) CreateComment(rw http.ResponseWriter, r *http.Requ
 	domainReq := domain.CreateComment{
 		ReviewPatchID: req.ReviewPatchID,
 		AuthorID:      int64(userID),
-		HunkIndex:     req.HunkIndex,
-		LineIndex:     req.LineIndex,
+		FromLine:     req.FromLine,
+		ToLine:     req.ToLine,
+		FromChar:     req.FromChar,
+		ToChar:     req.ToChar,
 		Text:          req.Text,
 	}
 

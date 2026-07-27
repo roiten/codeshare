@@ -248,7 +248,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /repositories:
+  /repository:
     post:
       tags:
         - Repositories
@@ -285,17 +285,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /repositories/my:
     get:
       tags:
         - Repositories
       summary: Get repositories by owner
       operationId: getRepositories
-      parameters:
-        - name: owner
-          in: query
-          required: true
-          schema:
-            type: string
+
       responses:
         "200":
           description: Repository list
@@ -318,12 +315,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /repositories/all:
+  /repositories/accessible:
     get:
       tags:
         - Repositories
-      summary: Get all repositories
-      operationId: getAllRepositories
+      summary: Get all accessible repositories
+      operationId: getAccessibleRepositories
       responses:
         "200":
           description: Repository list
@@ -332,7 +329,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Repository"
+                  $ref: "#/components/schemas/RepositoryWithAccess"
         "500":
           description: Internal server error
           content:
@@ -428,7 +425,7 @@ paths:
     post:
       tags:
         - Reviews
-      summary: Create a new review request
+      summary: Create a new pages request
       description: Создает новый запрос на ревью кода
       operationId: createReview
       requestBody:
@@ -461,7 +458,7 @@ paths:
     get:
       tags:
         - Reviews
-      summary: Get review request by ID
+      summary: Get pages request by ID
       description: Возвращает информацию о запросе на ревью по его ID
       operationId: getReviewById
       parameters:
@@ -501,7 +498,7 @@ paths:
     patch:
       tags:
         - Reviews
-      summary: Update review status
+      summary: Update pages status
       description: Изменяет статус запроса на ревью
       operationId: updateReviewStatus
       parameters:
@@ -629,7 +626,7 @@ paths:
     get:
       tags:
         - Patches
-      summary: Get all patches for a review
+      summary: Get all patches for a pages
       description: Возвращает список всех патчей для указанного запроса на ревью
       operationId: getPatchesByReviewId
       parameters:
@@ -718,7 +715,7 @@ paths:
     post:
       tags:
         - Patches
-      summary: Add a patch to a review
+      summary: Add a patch to a pages
       description: Добавляет патч к существующему запросу на ревью
       operationId: addPatchToReview
       requestBody:
@@ -807,7 +804,7 @@ paths:
     get:
       tags:
         - Comments
-      summary: Get all comments for a review
+      summary: Get all comments for a pages
       description: Возвращает все комментарии для всех патчей в ревью
       operationId: getCommentsByReviewId
       security:
@@ -859,7 +856,7 @@ paths:
     get:
       tags:
         - Comments
-      summary: Get comments for a specific patch in a review
+      summary: Get comments for a specific patch in a pages
       description: Возвращает все комментарии к конкретному патчу в ревью
       operationId: getCommentsByReviewPatchId
       security:
@@ -1026,6 +1023,175 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /repository/access:
+    post:
+      summary: Change repository access
+      description: Set or update access level for a user on a specific repository
+      operationId: changeRepositoryAccess
+      tags:
+        - Repository Access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeRepositoryAccessRequest'
+            examples:
+              grantReaderAccess:
+                summary: Grant reader access
+                value:
+                  repositoryId: 123
+                  actorId: 1
+                  userId: 456
+                  accessLevel: "reader"
+              grantModifierAccess:
+                summary: Grant modifier access
+                value:
+                  repositoryId: 123
+                  actorId: 1
+                  userId: 456
+                  accessLevel: "modifier"
+              grantOwnerAccess:
+                summary: Grant owner access
+                value:
+                  repositoryId: 123
+                  actorId: 1
+                  userId: 456
+                  accessLevel: "owner"
+      responses:
+        '200':
+          description: Access changed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Access level updated successfully"
+                  repositoryId:
+                    type: integer
+                    format: int64
+                    example: 123
+                  userId:
+                    type: integer
+                    format: int64
+                    example: 456
+                  accessLevel:
+                    type: string
+                    enum: [reader, modifier, owner]
+                    example: "modifier"
+        '400':
+          description: Bad request - invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidAccessLevel:
+                  value:
+                    code: 400
+                    message: "Invalid access level. Must be one of: reader, modifier, owner"
+                missingFields:
+                  value:
+                    code: 400
+                    message: "repositoryId, userId and accessLevel are required fields"
+        '403':
+          description: Forbidden - insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 403
+                message: "User doesn't have permission to change access for this repository"
+        '404':
+          description: Not found - repository or user doesn't exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                repositoryNotFound:
+                  value:
+                    code: 404
+                    message: "Repository with id 123 not found"
+                userNotFound:
+                  value:
+                    code: 404
+                    message: "User with id 456 not found"
+        '409':
+          description: Conflict - operation cannot be completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 409
+                message: "Cannot remove last owner from repository"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 500
+                message: "Internal server error"
+  /repository/{repositoryId}/users:
+    get:
+      tags:
+        - Repositories
+      summary: Get repository users
+      description: Returns a list of users who have access to the specified repository
+      operationId: getRepositoryUsers
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          description: ID of the repository
+          schema:
+            type: integer
+            format: int64
+            example: 123
+      responses:
+        "200":
+          description: List of users with access to the repository
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GetRepositoryUsersResponse"
+        "400":
+          description: Invalid repository ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                code: 400
+                message: "Invalid repository ID"
+        "404":
+          description: Repository not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                code: 404
+                message: "Repository with id 123 not found"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                code: 500
+                message: "Internal server error"
+
+
 components:
   securitySchemes:
     BearerAuth:
@@ -1138,6 +1304,25 @@ components:
           type: string
           format: uri
         cache_name:
+          type: string
+
+    RepositoryWithAccess:
+      type: object
+      required:
+        - id
+        - url
+        - cache_name
+        - access_level
+      properties:
+        id:
+          type: integer
+          format: int64
+        url:
+          type: string
+          format: uri
+        cache_name:
+          type: string
+        access_level:
           type: string
 
     CreateRepositoryRequest:
@@ -1342,8 +1527,10 @@ components:
       type: object
       required:
         - reviewPatchId
-        - hunkIndex
-        - lineIndex
+        - fromLine
+        - toLine
+        - fromChar
+        - toChar
         - text
       properties:
         reviewPatchId:
@@ -1351,16 +1538,26 @@ components:
           format: int64
           description: ID патча в ревью, к которому относится комментарий
           example: 456
-        hunkIndex:
+        fromLine:
           type: integer
-          description: Индекс ханка в файле патча
-          minimum: 0
-          example: 0
-        lineIndex:
+          description: Стартовый номер строки в файле
+          minimum: 1
+          example: 1
+        toLine:
           type: integer
-          description: Индекс строки в ханке
-          minimum: 0
+          description: Конечный номер строки в файле
+          minimum: 1
           example: 5
+        fromChar:
+          type: integer
+          description: Стартовый номер символа в строке fromLine
+          minimum: 1
+          example: 17
+        toChar:
+          type: integer
+          description: Конечный номер символа в строке toLine
+          minimum: 1
+          example: 38
         text:
           type: string
           description: Текст комментария
@@ -1402,14 +1599,26 @@ components:
           type: string
           description: Email автора комментария
           example: "john.doe@example.com"
-        hunkIndex:
+        fromLine:
           type: integer
-          description: Индекс ханка в файле патча
-          example: 0
-        lineIndex:
+          description: Стартовый номер строки в файле
+          minimum: 1
+          example: 1
+        toLine:
           type: integer
-          description: Индекс строки в ханке
+          description: Конечный номер строки в файле
+          minimum: 1
           example: 5
+        fromChar:
+          type: integer
+          description: Стартовый номер символа в строке fromLine
+          minimum: 1
+          example: 17
+        toChar:
+          type: integer
+          description: Конечный номер символа в строке toLine
+          minimum: 1
+          example: 38
         text:
           type: string
           description: Текст комментария
@@ -1422,3 +1631,64 @@ components:
           type: string
           format: date-time
           description: Дата и время последнего обновления комментария
+
+    ChangeRepositoryAccessRequest:
+      type: object
+      required:
+        - repositoryId
+        - actorId
+        - userId
+        - accessLevel
+      properties:
+        repositoryId:
+          type: integer
+          format: int64
+          description: ID of the repository
+          example: 123
+          minimum: 1
+        actorId:
+          type: integer
+          format: int64
+          description: ID of the user performing the action (for audit/logging)
+          example: 1
+          minimum: 1
+        userId:
+          type: integer
+          format: int64
+          description: ID of the user whose access is being changed
+          example: 456
+          minimum: 1
+        accessLevel:
+          type: string
+          description: Access level to assign
+          enum:
+            - reader
+            - modifier
+            - owner
+          example: "reader"
+
+    GetRepositoryUsersResponse:
+      type: object
+      required:
+        - userId
+        - email
+        - accessLevel
+      properties:
+        userId:
+          type: integer
+          format: int64
+          description: ID of the user
+          example: 456
+        email:
+          type: string
+          format: email
+          description: Email of the user
+          example: "john.doe@example.com"
+        accessLevel:
+          type: string
+          description: Access level of the user for this repository
+          enum:
+            - reader
+            - modifier
+            - owner
+          example: "modifier"

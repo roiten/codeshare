@@ -1,0 +1,29 @@
+.commentForm {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block: 1px solid var(--color-border);
+  border-inline: 0;
+  background: var(--color-surface);
+  font-size: var(--font-meta);
+}
+
+.commentForm textarea {
+  min-height: 72px;
+  resize: vertical;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.commentForm button {
+  margin-right: var(--space-3);
+  padding: 0;
+  border: 0;
+  color: var(--color-accent);
+  background: transparent;
+  font-size: var(--font-meta);
+}

@@ -1,30 +1,32 @@
 package domain
 
-import (
-	"codeshare/internal/features/projects/infrastructure/utils"
-	"context"
-)
-
 type Repository struct {
 	ID        int64
 	URL       string
 	CacheName string
-	OwnerName string
+	OwnerID   int64
+	Status    string
 }
 
-func NewRepository(id int64, url string, cacheName utils.CacheName) (Repository, error) {
-
-	return Repository{
-		ID:        id,
-		URL:       url,
-		CacheName: cacheName.User + "/" + cacheName.Project,
-		OwnerName: cacheName.User,
-	}, nil
+type Channel struct {
+	Name     string `json:"name"`
+	IsActive bool   `json:"is_active"`
 }
 
-type RepositoryStorage interface {
-	Clone(ctx context.Context, repository Repository) error
-	SaveRepository(ctx context.Context, rep Repository) (Repository, error)
-	GetRepositories(ctx context.Context, owner string) ([]Repository, error)
-	GetAllRepositories(ctx context.Context) ([]Repository, error)
+type ChangeRepositoryAccessRequest struct {
+	RepositoryID int64  `json:"repository_id"`
+	ActorID      int64  `json:"actor_id"`
+	UserID       int64  `json:"user_id"`
+	AccessLevel  string `json:"access_level"`
+}
+
+type RepositoryWithAccess struct {
+	Repository
+	AccessLevel string `json:"access_level"`
+}
+
+type GetRepositoryUsersResponse struct {
+	UserID      int64  `json:"user_id"`
+	Email       string `json:"email"`
+	AccessLevel string `json:"access_level"`
 }

@@ -1,0 +1,29 @@
+/* Filters */
+.filters {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 13px;
+  display: flex;
+  gap: 16px;
+}
+
+.filterLink {
+  color: var(--text-secondary, #57606a);
+  text-decoration: none;
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  transition: all 0.1s ease;
+  cursor: pointer;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+
+.filterLink:hover {
+  color: var(--accent, #0969da);
+}
+
+.filterLinkActive {
+  color: var(--accent, #0969da);
+  border-bottom-color: var(--accent, #0969da);
+}

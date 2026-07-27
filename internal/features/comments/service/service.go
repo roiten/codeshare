@@ -40,8 +40,10 @@ func (s *CommentsService) CreateComment(ctx context.Context, req domain.CreateCo
 		ReviewPatchID: comment.ReviewPatchID,
 		AuthorID:      comment.AuthorID,
 		AuthorEmail:   user.Email,
-		HunkIndex:     comment.HunkIndex,
-		LineIndex:     comment.LineIndex,
+		FromLine:     comment.FromLine,
+		ToLine:     comment.ToLine,
+		FromChar:     comment.FromChar,
+		ToChar:     comment.ToChar,
 		Text:          comment.Text,
 		CreatedAt:     comment.CreatedAt,
 		UpdatedAt:     comment.UpdatedAt,
@@ -58,7 +60,7 @@ func (s *CommentsService) GetCommentsByReviewID(ctx context.Context, reviewID in
 	for _, comment := range comments {
 		user, err := s.userRepo.GetUserByID(ctx, int64(comment.AuthorID))
 		if err != nil {
-			continue // или можно вернуть ошибку, но лучше пропустить комментарий без автора
+			continue // конечно лучше возвращать ошибку, но лучше пропустить комментарий без автора
 		}
 
 		responses = append(responses, domain.CommentResponse{
@@ -66,8 +68,10 @@ func (s *CommentsService) GetCommentsByReviewID(ctx context.Context, reviewID in
 			ReviewPatchID: comment.ReviewPatchID,
 			AuthorID:      comment.AuthorID,
 			AuthorEmail:   user.Email,
-			HunkIndex:     comment.HunkIndex,
-			LineIndex:     comment.LineIndex,
+			FromLine:     comment.FromLine,
+			ToLine:     comment.ToLine,
+			FromChar:     comment.FromChar,
+			ToChar:     comment.ToChar,
 			Text:          comment.Text,
 			CreatedAt:     comment.CreatedAt,
 			UpdatedAt:     comment.UpdatedAt,
@@ -95,8 +99,10 @@ func (s *CommentsService) GetCommentsByReviewPatchID(ctx context.Context, review
 			ReviewPatchID: comment.ReviewPatchID,
 			AuthorID:      comment.AuthorID,
 			AuthorEmail:   user.Email,
-			HunkIndex:     comment.HunkIndex,
-			LineIndex:     comment.LineIndex,
+			FromLine:     comment.FromLine,
+			ToLine:     comment.ToLine,
+			FromChar:   comment.FromChar,
+			ToChar:     comment.ToChar,
 			Text:          comment.Text,
 			CreatedAt:     comment.CreatedAt,
 			UpdatedAt:     comment.UpdatedAt,

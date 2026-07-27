@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Repository } from '../../features/repositories/types';
+import type { Repository } from '../../modules/repositories/types';
 
 type AppState = {
   selectedRepository: Repository | null;

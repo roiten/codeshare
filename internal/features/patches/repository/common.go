@@ -10,7 +10,7 @@ import (
 
 func (pr *Repository) GetRepositoryByID(ctx context.Context, id int64) (domain.Repository, error) {
 	query := `
-		SELECT id, url, cache_name, owner_name
+		SELECT id, url, cache_name, owner_id
 		FROM repository
 		WHERE id = $1
 	`
@@ -20,7 +20,7 @@ func (pr *Repository) GetRepositoryByID(ctx context.Context, id int64) (domain.R
 		&repo.ID,
 		&repo.URL,
 		&repo.CacheName,
-		&repo.OwnerName,
+		&repo.OwnerID,
 	)
 
 	if err != nil {

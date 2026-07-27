@@ -1,7 +1,0 @@
-.content p {
-	text-align: justify;
-	text-justify: auto;
-	hyphens: auto;
-}
-
-@media (prefers-color-scheme: dark) { img { filter: invert(100%) hue-rotate(180deg); }}

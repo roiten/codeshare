@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"codeshare/internal/app/domain"
+	"codeshare/internal/features/projects/infrastructure/utils"
 )
 
 type Cloner struct {
@@ -41,6 +42,29 @@ func (c *Cloner) Clone(ctx context.Context, repository domain.Repository) error 
 	}
 
 	return nil
+}
+
+func (c *Cloner) GetChannels(ctx context.Context, repository domain.Repository) ([]domain.Channel, error) {
+	repositoryPath := filepath.Join(c.cacheDir, repository.CacheName)
+
+	cmd := exec.CommandContext(
+		ctx,
+		"pijul",
+		"channel",
+		repositoryPath,
+	)
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("get repository channels: %w\n%s", err, string(output))
+	}
+
+	channels, err := utils.ParseChannels(string(output))
+	if err != nil {
+		return nil, fmt.Errorf("parse repository channels: %w\n%s", err, string(output))
+	}
+
+	return channels, nil
 }
 
 // вызывать pijul log

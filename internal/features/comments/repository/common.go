@@ -14,11 +14,13 @@ func (r *CommentsRepository) Create(ctx context.Context, comment domain.CreateCo
 		INSERT INTO review_comment (
 			review_patch_id,
 			author_id,
-			hunk_index,
-			line_index,
+			from_line,
+			to_line,
+			from_char,
+			to_char,
 			text
 		)
-		VALUES ($1, $2, $3, $4, $5)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -28,8 +30,10 @@ func (r *CommentsRepository) Create(ctx context.Context, comment domain.CreateCo
 		query,
 		comment.ReviewPatchID,
 		comment.AuthorID,
-		comment.HunkIndex,
-		comment.LineIndex,
+		comment.FromLine,
+		comment.ToLine,
+		comment.FromChar,
+		comment.ToChar,
 		comment.Text,
 	).Scan(
 		&created.ID,
@@ -43,8 +47,10 @@ func (r *CommentsRepository) Create(ctx context.Context, comment domain.CreateCo
 
 	created.ReviewPatchID = comment.ReviewPatchID
 	created.AuthorID = comment.AuthorID
-	created.HunkIndex = comment.HunkIndex
-	created.LineIndex = comment.LineIndex
+	created.FromLine = comment.FromLine
+	created.ToLine = comment.ToLine
+	created.FromChar = comment.FromChar
+	created.ToChar = comment.ToChar
 	created.Text = comment.Text
 
 	return created, nil
@@ -56,8 +62,10 @@ func (r *CommentsRepository) GetByReviewPatchID(ctx context.Context, reviewPatch
 			id,
 			review_patch_id,
 			author_id,
-			hunk_index,
-			line_index,
+			from_line,
+			to_line,
+			from_char,
+			to_char,
 			text,
 			created_at,
 			updated_at
@@ -79,8 +87,10 @@ func (r *CommentsRepository) GetByReviewPatchID(ctx context.Context, reviewPatch
 			&comment.ID,
 			&comment.ReviewPatchID,
 			&comment.AuthorID,
-			&comment.HunkIndex,
-			&comment.LineIndex,
+			&comment.FromLine,
+			&comment.ToLine,
+			&comment.FromChar,
+			&comment.ToChar,
 			&comment.Text,
 			&comment.CreatedAt,
 			&comment.UpdatedAt,
@@ -104,8 +114,10 @@ func (r *CommentsRepository) GetByReviewID(ctx context.Context, reviewID int64) 
 			c.id,
 			c.review_patch_id,
 			c.author_id,
-			c.hunk_index,
-			c.line_index,
+			c.from_line,
+			c.to_line,
+			c.from_char,
+			c.to_char,
 			c.text,
 			c.created_at,
 			c.updated_at
@@ -128,8 +140,10 @@ func (r *CommentsRepository) GetByReviewID(ctx context.Context, reviewID int64) 
 			&comment.ID,
 			&comment.ReviewPatchID,
 			&comment.AuthorID,
-			&comment.HunkIndex,
-			&comment.LineIndex,
+			&comment.FromLine,
+			&comment.ToLine,
+			&comment.FromChar,
+			&comment.ToChar,
 			&comment.Text,
 			&comment.CreatedAt,
 			&comment.UpdatedAt,
@@ -213,8 +227,10 @@ func (r *CommentsRepository) GetCommentWithUser(ctx context.Context, commentID i
 			c.review_patch_id,
 			c.author_id,
 			u.email,
-			c.hunk_index,
-			c.line_index,
+			c.from_line,
+			c.to_line,
+			c.from_char,
+			c.to_char,
 			c.text,
 			c.created_at,
 			c.updated_at
@@ -229,8 +245,10 @@ func (r *CommentsRepository) GetCommentWithUser(ctx context.Context, commentID i
 		&response.ReviewPatchID,
 		&response.AuthorID,
 		&response.AuthorEmail,
-		&response.HunkIndex,
-		&response.LineIndex,
+		&response.FromLine,
+		&response.ToLine,
+		&response.FromChar,
+		&response.ToChar,
 		&response.Text,
 		&response.CreatedAt,
 		&response.UpdatedAt,

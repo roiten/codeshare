@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"context"
 	"time"
 )
 
@@ -32,20 +31,4 @@ type PatchHunk struct {
 type PatchLine struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
-}
-
-type Pijul interface {
-	GetPatches(ctx context.Context, repository Repository) ([]Patch, error)
-
-	GetPatch(
-		ctx context.Context,
-		repository Repository,
-		patchHash string,
-	) (PatchDetails, error)
-
-	GetFile(
-		ctx context.Context,
-		repository Repository,
-		path string,
-	) (string, error)
 }

@@ -123,15 +123,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/repositories": {
+    "/repository": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get repositories by owner */
-        get: operations["getRepositories"];
+        get?: never;
         put?: never;
         /** Import repository */
         post: operations["createRepository"];
@@ -141,15 +140,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/repositories/all": {
+    "/repositories/my": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get all repositories */
-        get: operations["getAllRepositories"];
+        /** Get repositories by owner */
+        get: operations["getRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repositories/accessible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get all accessible repositories */
+        get: operations["getAccessibleRepositories"];
         put?: never;
         post?: never;
         delete?: never;
@@ -202,7 +218,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create a new review request
+         * Create a new pages request
          * @description Создает новый запрос на ревью кода
          */
         post: operations["createReview"];
@@ -220,7 +236,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get review request by ID
+         * Get pages request by ID
          * @description Возвращает информацию о запросе на ревью по его ID
          */
         get: operations["getReviewById"];
@@ -230,7 +246,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update review status
+         * Update pages status
          * @description Изменяет статус запроса на ревью
          */
         patch: operations["updateReviewStatus"];
@@ -284,7 +300,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get all patches for a review
+         * Get all patches for a pages
          * @description Возвращает список всех патчей для указанного запроса на ревью
          */
         get: operations["getPatchesByReviewId"];
@@ -323,7 +339,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a patch to a review
+         * Add a patch to a pages
          * @description Добавляет патч к существующему запросу на ревью
          */
         post: operations["addPatchToReview"];
@@ -361,7 +377,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get all comments for a review
+         * Get all comments for a pages
          * @description Возвращает все комментарии для всех патчей в ревью
          */
         get: operations["getCommentsByReviewId"];
@@ -381,7 +397,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get comments for a specific patch in a review
+         * Get comments for a specific patch in a pages
          * @description Возвращает все комментарии к конкретному патчу в ревью
          */
         get: operations["getCommentsByReviewPatchId"];
@@ -415,6 +431,46 @@ export interface paths {
          * @description Обновляет текст комментария. Доступно только автору комментария
          */
         patch: operations["updateComment"];
+        trace?: never;
+    };
+    "/repository/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change repository access
+         * @description Set or update access level for a user on a specific repository
+         */
+        post: operations["changeRepositoryAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repository/{repositoryId}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get repository users
+         * @description Returns a list of users who have access to the specified repository
+         */
+        get: operations["getRepositoryUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -458,6 +514,14 @@ export interface components {
             /** Format: uri */
             url: string;
             cache_name: string;
+        };
+        RepositoryWithAccess: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uri */
+            url: string;
+            cache_name: string;
+            access_level: string;
         };
         CreateRepositoryRequest: {
             /** Format: uri */
@@ -600,15 +664,25 @@ export interface components {
              */
             reviewPatchId: number;
             /**
-             * @description Индекс ханка в файле патча
-             * @example 0
+             * @description Стартовый номер строки в файле
+             * @example 1
              */
-            hunkIndex: number;
+            fromLine: number;
             /**
-             * @description Индекс строки в ханке
+             * @description Конечный номер строки в файле
              * @example 5
              */
-            lineIndex: number;
+            toLine: number;
+            /**
+             * @description Стартовый номер символа в строке fromLine
+             * @example 17
+             */
+            fromChar: number;
+            /**
+             * @description Конечный номер символа в строке toLine
+             * @example 38
+             */
+            toChar: number;
             /**
              * @description Текст комментария
              * @example This line looks suspicious. Consider using a constant instead.
@@ -647,15 +721,25 @@ export interface components {
              */
             authorEmail?: string;
             /**
-             * @description Индекс ханка в файле патча
-             * @example 0
+             * @description Стартовый номер строки в файле
+             * @example 1
              */
-            hunkIndex?: number;
+            fromLine?: number;
             /**
-             * @description Индекс строки в ханке
+             * @description Конечный номер строки в файле
              * @example 5
              */
-            lineIndex?: number;
+            toLine?: number;
+            /**
+             * @description Стартовый номер символа в строке fromLine
+             * @example 17
+             */
+            fromChar?: number;
+            /**
+             * @description Конечный номер символа в строке toLine
+             * @example 38
+             */
+            toChar?: number;
             /**
              * @description Текст комментария
              * @example This line looks suspicious. Consider using a constant instead.
@@ -671,6 +755,52 @@ export interface components {
              * @description Дата и время последнего обновления комментария
              */
             updatedAt?: string;
+        };
+        ChangeRepositoryAccessRequest: {
+            /**
+             * Format: int64
+             * @description ID of the repository
+             * @example 123
+             */
+            repositoryId: number;
+            /**
+             * Format: int64
+             * @description ID of the user performing the action (for audit/logging)
+             * @example 1
+             */
+            actorId: number;
+            /**
+             * Format: int64
+             * @description ID of the user whose access is being changed
+             * @example 456
+             */
+            userId: number;
+            /**
+             * @description Access level to assign
+             * @example reader
+             * @enum {string}
+             */
+            accessLevel: "reader" | "modifier" | "owner";
+        };
+        GetRepositoryUsersResponse: {
+            /**
+             * Format: int64
+             * @description ID of the user
+             * @example 456
+             */
+            userId: number;
+            /**
+             * Format: email
+             * @description Email of the user
+             * @example john.doe@example.com
+             */
+            email: string;
+            /**
+             * @description Access level of the user for this repository
+             * @example modifier
+             * @enum {string}
+             */
+            accessLevel: "reader" | "modifier" | "owner";
         };
     };
     responses: never;
@@ -997,46 +1127,6 @@ export interface operations {
             };
         };
     };
-    getRepositories: {
-        parameters: {
-            query: {
-                owner: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Repository list */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Repository"][];
-                };
-            };
-            /** @description Invalid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal server error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     createRepository: {
         parameters: {
             query?: never;
@@ -1088,7 +1178,7 @@ export interface operations {
             };
         };
     };
-    getAllRepositories: {
+    getRepositories: {
         parameters: {
             query?: never;
             header?: never;
@@ -1104,6 +1194,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Repository"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAccessibleRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Repository list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryWithAccess"][];
                 };
             };
             /** @description Internal server error */
@@ -1924,6 +2052,179 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changeRepositoryAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRepositoryAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Access changed successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example Access level updated successfully */
+                        message?: string;
+                        /**
+                         * Format: int64
+                         * @example 123
+                         */
+                        repositoryId?: number;
+                        /**
+                         * Format: int64
+                         * @example 456
+                         */
+                        userId?: number;
+                        /**
+                         * @example modifier
+                         * @enum {string}
+                         */
+                        accessLevel?: "reader" | "modifier" | "owner";
+                    };
+                };
+            };
+            /** @description Bad request - invalid parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden - insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": 403,
+                     *       "message": "User doesn't have permission to change access for this repository"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found - repository or user doesn't exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict - operation cannot be completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": 409,
+                     *       "message": "Cannot remove last owner from repository"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": 500,
+                     *       "message": "Internal server error"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getRepositoryUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the repository */
+                repositoryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of users with access to the repository */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetRepositoryUsersResponse"][];
+                };
+            };
+            /** @description Invalid repository ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": 400,
+                     *       "message": "Invalid repository ID"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Repository not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": 404,
+                     *       "message": "Repository with id 123 not found"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": 500,
+                     *       "message": "Internal server error"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
