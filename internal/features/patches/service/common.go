@@ -13,7 +13,6 @@ type RepositoryReader interface {
 type Pijul interface {
 	GetPatches(ctx context.Context, repository domain.Repository) ([]domain.Patch, error)
 	GetPatch(ctx context.Context, repository domain.Repository, patchHash string) (domain.PatchDetails, error)
-	GetFile(ctx context.Context, repository domain.Repository, path string) (string, error)
 }
 
 type Service struct {
@@ -69,50 +68,3 @@ func (s *Service) GetPatch(
 		patchHash,
 	)
 }
-
-func (s *Service) GetFile(
-	ctx context.Context,
-	repositoryID int64,
-	file string,
-) (string, error) {
-
-	repository, err := s.repositoryReader.GetRepositoryByID(
-		ctx,
-		repositoryID,
-	)
-	if err != nil {
-		return "", err
-	}
-
-	return s.commander.GetFile(
-		ctx,
-		repository,
-		file,
-	)
-}
-
-// func (s *Service) GetPatchChunk(
-// 	ctx context.Context,
-// 	repositoryID int64,
-// 	patchHash string,
-// 	page int,
-// 	pageSize int,
-// ) (domain.ChunkedPatchDetails, error) {
-
-// 	repository, err := s.repositoryReader.GetRepositoryByID(ctx, repositoryID)
-// 	if err != nil {
-// 		return domain.ChunkedPatchDetails{}, err
-// 	}
-
-// 	if pageSize <= 0 || pageSize > 100 {
-// 		pageSize = 10
-// 	}
-
-// 	return s.commander.GetPatchChunk(
-// 		ctx,
-// 		repository,
-// 		patchHash,
-// 		page,
-// 		pageSize,
-// 	)
-// }

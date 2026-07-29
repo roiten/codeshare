@@ -19,13 +19,16 @@ function AppLayout() {
 
         <nav className={styles.nav} aria-label="Main navigation">
           <NavLink to="/repositories">Repositories</NavLink>
-          <div className={styles.menu}>
-            <button type="button">Review requests</button>
-            <div className={styles.menuContent}>
-              <NavLink to="/reviews/my">My requests</NavLink>
-              <NavLink to="/reviews/assigned">Assigned to me</NavLink>
-            </div>
-          </div>
+          {/*<div className={styles.menu}>*/}
+          {/*  <button type="button">Review requests</button>*/}
+          {/*  <div className={styles.menuContent}>*/}
+          {/*    <NavLink to="/reviews/my">My requests</NavLink>*/}
+          {/*    <NavLink to="/reviews/assigned">Assigned to me</NavLink>*/}
+          {/*  </div>*/}
+          {/*</div>*/}
+          <NavLink to="/reviews/my">My requests</NavLink>
+          <NavLink to="/reviews/assigned">Assigned to me</NavLink>
+
         </nav>
 
         <button className={styles.logout} onClick={logout}>

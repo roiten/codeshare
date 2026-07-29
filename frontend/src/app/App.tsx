@@ -1,11 +1,10 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { LoginPage } from '@/modules/login/LoginPage.tsx';
-import { RepositoriesPage } from '@/modules/repositories/RepositoriesPage.tsx';
+﻿import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { LoginPage } from '@/pages/login';
+import { RepositoriesPage } from '@/pages/repositories';
 import { tokenStorage } from '@/shared/utils/tokenStorage.ts';
 import { ReviewsPage } from '@/pages/reviews';
 import { ReviewPatchPage } from '@/pages/review-patch';
 import { ReviewRequestPage } from '@/pages/review-request';
-
 import { AppLayout } from '@/shared/layout/AppLayout.tsx';
 
 function ProtectedRoute() {
@@ -29,9 +28,7 @@ function App() {
             path="/repositories/:repositoryId/patches"
             element={<RepositoriesPage />}
           />
-
           <Route path="/reviews/my" element={<ReviewsPage mode="my" />} />
-
           <Route
             path="/reviews/assigned"
             element={<ReviewsPage mode="assigned" />}

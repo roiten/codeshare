@@ -1,4 +1,4 @@
-import type { ReviewComment } from '@/entities/comment';
+﻿import type { ReviewComment } from '@/entities/comment';
 import styles from './InlineComment.module.css';
 
 type InlineCommentProps = {
@@ -24,7 +24,7 @@ function InlineComment({ comment, onDelete }: InlineCommentProps) {
             onClick={() => onDelete(comment.id)}
             aria-label="Delete comment"
           >
-            ×
+            x
           </button>
         )}
       </div>

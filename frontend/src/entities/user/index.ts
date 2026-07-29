@@ -1,2 +1,2 @@
-export type { User } from './types';
+﻿export type { User, AuthResponse, Credentials } from './types';
 export { usersApi } from './api/usersApi';

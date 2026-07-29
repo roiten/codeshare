@@ -28,6 +28,11 @@ import (
 	projects_service "codeshare/internal/features/projects/service"
 	projects_transport "codeshare/internal/features/projects/transport"
 
+	files_infrastructure "codeshare/internal/features/files/infrastructure"
+	files_repository "codeshare/internal/features/files/repository"
+	files_service "codeshare/internal/features/files/service"
+	files_transport "codeshare/internal/features/files/transport"
+
 	review_repository "codeshare/internal/features/review/repository"
 	review_service "codeshare/internal/features/review/service"
 	review_transport "codeshare/internal/features/review/transport/http"
@@ -87,6 +92,19 @@ func main() {
 		projectsService,
 	)
 
+	filesCommander := files_infrastructure.NewCommander("./repositories")
+	filesRepo := files_repository.NewProjectsRepository(db)
+
+	filesService := files_service.NewService(
+		filesRepo,
+		filesCommander,
+	)
+
+	filesHandler := files_transport.NewFilesHTTPHandler(
+		logger,
+		filesService,
+	)
+
 	patchesRepo := patches_repository.NewProjectsRepository(db)
 	patchesPijul := patches_infra_pijul.NewPijul("./repositories")
 	patchesService := patches_service.NewService(
@@ -116,6 +134,7 @@ func main() {
 
 	apiVersionRouter.RegisterRouter(usersHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(projectsHandler.Routes()...)
+	apiVersionRouter.RegisterRouter(filesHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(patchesHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(reviewsHandler.Routes()...)
 	apiVersionRouter.RegisterRouter(commentsHandler.Routes()...)

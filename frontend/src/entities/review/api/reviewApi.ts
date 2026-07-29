@@ -6,10 +6,10 @@ import type {
 } from '../types';
 
 export const reviewsApi = {
-  async create(title: string, assignedId: number, repositoryId: number) {
+  async create(title: string, assignedId: number, repositoryId: number, pijulChannel: string) {
     return unwrapApiResponse(
       await apiClient.POST('/review', {
-        body: { title, assignedId, repositoryId },
+        body: { title, assignedId, repositoryId, pijulChannel },
       })
     );
   },

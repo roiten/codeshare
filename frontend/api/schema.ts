@@ -329,6 +329,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/project/structure/{repositoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get flat structure of repository files and directories
+         * @description Returns a flat list of all files and directories in the specified repository, excluding system folders (.git, node_modules, etc.).
+         */
+        get: operations["getProjectStructure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/patch": {
         parameters: {
             query?: never;
@@ -453,7 +473,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/repository/{repositoryId}/users": {
+    "/repository/users/{repositoryId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -513,15 +533,15 @@ export interface components {
             id: number;
             /** Format: uri */
             url: string;
-            cache_name: string;
+            cacheName: string;
         };
         RepositoryWithAccess: {
             /** Format: int64 */
             id: number;
             /** Format: uri */
             url: string;
-            cache_name: string;
-            access_level: string;
+            cacheName: string;
+            accessLevel: string;
         };
         CreateRepositoryRequest: {
             /** Format: uri */
@@ -539,6 +559,7 @@ export interface components {
             files: components["schemas"]["PatchFile"][];
         };
         PatchFile: {
+            oldPath: string;
             path: string;
             operation: string;
             isDirectory: boolean;
@@ -577,6 +598,7 @@ export interface components {
              * @example 675
              */
             authorId?: number;
+            pijulChannel: string;
         };
         ReviewResponse: {
             /**
@@ -765,12 +787,6 @@ export interface components {
             repositoryId: number;
             /**
              * Format: int64
-             * @description ID of the user performing the action (for audit/logging)
-             * @example 1
-             */
-            actorId: number;
-            /**
-             * Format: int64
              * @description ID of the user whose access is being changed
              * @example 456
              */
@@ -801,6 +817,19 @@ export interface components {
              * @enum {string}
              */
             accessLevel: "reader" | "modifier" | "owner";
+        };
+        FileItem: {
+            /**
+             * @description Relative path to the file or directory from the repository root (always uses forward slashes `/`)
+             * @example src/components/Button.tsx
+             */
+            path: string;
+            /**
+             * @description File system element type
+             * @example file
+             * @enum {string}
+             */
+            type: "file" | "dir";
         };
     };
     responses: never;
@@ -1669,6 +1698,56 @@ export interface operations {
                 };
             };
             /** @description Repository or file not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProjectStructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Unique repository identifier */
+                repositoryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Structure successfully retrieved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileItem"][];
+                };
+            };
+            /** @description Invalid repository ID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Repository not found */
             404: {
                 headers: {
                     [name: string]: unknown;

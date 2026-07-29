@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	replacementRegexp = regexp.MustCompile(
-		`^\d+\.\s+([A-Za-z]+)\s+in\s+"([^"]+)":(\d+)`,
+	fileRegexp = regexp.MustCompile(
+		`^\d+\.\s+File\s+(addition|replacement|deletion):\s+"([^"]+)"(?:\s+in\s+"([^"]*)")?`,
 	)
 
 	movedRegexp = regexp.MustCompile(
@@ -23,12 +23,77 @@ var (
 	anyHunkRegexp = regexp.MustCompile(
 		`^\d+\.\s+`,
 	)
+
+	hunkRegexp = regexp.MustCompile(
+		`^\d+\.\s+([A-Za-z ]+)\s+in\s+"([^"]+)":(\d+)`,
+	)
 )
+
+type moveResolver struct {
+	dirs map[string]string
+}
+
+func newMoveResolver() *moveResolver {
+	return &moveResolver{
+		dirs: make(map[string]string),
+	}
+}
+
+func (r *moveResolver) Register(oldPath, newPath string) {
+	oldPath = filepath.Clean(oldPath)
+	newPath = filepath.Clean(newPath)
+
+	if oldPath == "." || newPath == "." {
+		return
+	}
+
+	r.dirs[oldPath] = newPath
+}
+
+func (r *moveResolver) Resolve(oldPath, newPath string) string {
+	newPath = filepath.Clean(newPath)
+
+	if strings.Contains(newPath, "/") {
+		return newPath
+	}
+
+	oldPath = filepath.Clean(oldPath)
+
+	bestFrom := ""
+	bestTo := ""
+
+	for from, to := range r.dirs {
+		if oldPath == from || strings.HasPrefix(oldPath, from+"/") {
+			if len(from) > len(bestFrom) {
+				bestFrom = from
+				bestTo = to
+			}
+		}
+	}
+
+	if bestFrom == "" {
+		return filepath.Join(filepath.Dir(oldPath), newPath)
+	}
+
+	rel, err := filepath.Rel(bestFrom, oldPath)
+	if err != nil {
+		return filepath.Join(filepath.Dir(oldPath), newPath)
+	}
+
+	parent := filepath.Dir(rel)
+	if parent == "." {
+		parent = ""
+	}
+
+	return filepath.Join(bestTo, parent, newPath)
+}
 
 func parsePatch(hash, change string) (domain.PatchDetails, error) {
 	patch := domain.PatchDetails{
 		Hash: hash,
 	}
+
+	resolver := newMoveResolver()
 
 	var (
 		currentFile *domain.PatchFile
@@ -40,12 +105,20 @@ func parsePatch(hash, change string) (domain.PatchDetails, error) {
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		file, hunk := parseHeader(line)
+		file, hunk := parseHeader(line, resolver)
 		if file != nil {
 			currentFile = findFile(&patch, file)
 
 			currentFile.Operation = file.Operation
 			currentFile.IsDirectory = file.IsDirectory
+
+			if currentFile.Path == "" {
+				currentFile.Path = file.Path
+			}
+
+			if currentFile.OldPath == "" {
+				currentFile.OldPath = file.OldPath
+			}
 
 			currentFile.Hunks = append(currentFile.Hunks, *hunk)
 			currentHunk = &currentFile.Hunks[len(currentFile.Hunks)-1]
@@ -75,16 +148,32 @@ func parsePatch(hash, change string) (domain.PatchDetails, error) {
 	return patch, nil
 }
 
-func parseHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
-	if file, hunk := parseModernHeader(line); file != nil {
+func parseHeader(
+	line string,
+	resolver *moveResolver,
+) (*domain.PatchFile, *domain.PatchHunk) {
+
+	if file, hunk := parseFileChangeHeader(line); file != nil {
 		return file, hunk
 	}
 
-	if file, hunk := parseLegacyHeader(line); file != nil {
+	if file, hunk := parseHunkHeader(line); file != nil {
+		return file, hunk
+	}
+
+	if file, hunk := parseMoveHeader(line, resolver); file != nil {
 		return file, hunk
 	}
 
 	return nil, nil
+}
+
+func fileKey(file *domain.PatchFile) string {
+	if file.Path != "" {
+		return file.Path
+	}
+
+	return file.OldPath
 }
 
 func findFile(
@@ -92,8 +181,10 @@ func findFile(
 	file *domain.PatchFile,
 ) *domain.PatchFile {
 
+	key := fileKey(file)
+
 	for i := range patch.Files {
-		if patch.Files[i].Path == file.Path {
+		if fileKey(&patch.Files[i]) == key {
 			return &patch.Files[i]
 		}
 	}
@@ -103,96 +194,121 @@ func findFile(
 	return &patch.Files[len(patch.Files)-1]
 }
 
-func parseModernHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
-	var operation string
-
-	switch {
-	case strings.Contains(line, "File addition:"):
-		operation = "addition"
-	case strings.Contains(line, "File deletion:"):
-		operation = "deletion"
-	case strings.Contains(line, "File replacement:"):
-		operation = "replacement"
-	default:
+// parseFileChangeHeader разбирает заголовки вида:
+// File addition: "path"
+// File replacement: "path"
+// File deletion: "path"
+func parseFileChangeHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
+	m := fileRegexp.FindStringSubmatch(line)
+	if m == nil {
 		return nil, nil
 	}
 
-	parts := strings.Split(line, `"`)
+	operation := m[1]
 
-	if len(parts) < 2 {
+	path := m[2]
+	if m[3] != "" {
+		path = filepath.Join(m[3], path)
+	}
+
+	file := &domain.PatchFile{
+		Operation:   operation,
+		IsDirectory: strings.Contains(line, "+dx"),
+	}
+
+	switch operation {
+	case "addition":
+		file.Path = path
+
+	case "replacement":
+		file.OldPath = path
+		file.Path = path
+
+	case "deletion":
+		file.OldPath = path
+	}
+
+	return file, &domain.PatchHunk{
+		Line: 1,
+	}
+}
+
+// parseMoveHeader разбирает заголовки вида:
+// Moved: "old" "new"
+func parseMoveHeader(
+	line string,
+	resolver *moveResolver,
+) (*domain.PatchFile, *domain.PatchHunk) {
+
+	m := movedRegexp.FindStringSubmatch(line)
+	if m == nil {
 		return nil, nil
 	}
 
-	path := parts[1]
+	oldPath := filepath.Clean(m[1])
+	newPath := resolver.Resolve(oldPath, m[2])
 
-	if len(parts) >= 4 && parts[3] != "" {
-		path = filepath.Join(parts[3], path)
+	isDirectory := strings.Contains(line, "+dx")
+
+	if isDirectory {
+		resolver.Register(oldPath, newPath)
 	}
 
 	return &domain.PatchFile{
-			Path:        path,
-			Operation:   operation,
-			IsDirectory: strings.Contains(line, "+dx"),
+			OldPath:     oldPath,
+			Path:        newPath,
+			Operation:   "moved",
+			IsDirectory: isDirectory,
 		}, &domain.PatchHunk{
 			Line: 1,
-		}
-}
-
-func parseLegacyHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
-	if m := replacementRegexp.FindStringSubmatch(line); m != nil {
-		lineNumber, _ := strconv.Atoi(m[3])
-
-		return &domain.PatchFile{
-				Path:      m[2],
-				Operation: strings.ToLower(m[1]),
-			}, &domain.PatchHunk{
-				Line: lineNumber,
-			}
-	}
-
-	if m := movedRegexp.FindStringSubmatch(line); m != nil {
-		oldPath := m[1]
-		newPath := m[2]
-
-		if !strings.Contains(newPath, "/") {
-			newPath = filepath.Join(filepath.Dir(oldPath), newPath)
-		}
-
-		return &domain.PatchFile{
-				Path:      newPath,
-				Operation: "moved",
-			}, &domain.PatchHunk{
-				Lines: []domain.PatchLine{
-					{
-						Type: "move",
-						Text: oldPath + " -> " + newPath,
-					},
+			Lines: []domain.PatchLine{
+				{
+					Type: "move",
+					Text: oldPath + " -> " + newPath,
 				},
-			}
-	}
-
-	return nil, nil
+			},
+		}
 }
 
 func skipLine(line string) bool {
 	switch {
 	case line == "":
 		return true
+
 	case strings.HasPrefix(line, "B:"):
 		return true
+
 	case strings.HasPrefix(line, "BF:"):
 		return true
+
+	case strings.HasPrefix(line, ":"):
+		return true
+
 	case strings.HasPrefix(line, "up "):
 		return true
+
 	case strings.HasPrefix(line, "  up "):
 		return true
+
 	case strings.HasPrefix(line, "down "):
 		return true
+
+	case strings.HasPrefix(line, "  down "):
+		return true
+
 	case strings.Contains(line, " new "):
 		return true
+
 	case strings.HasPrefix(line, "+dx"):
 		return true
+
 	case strings.HasPrefix(line, "+fx"):
+		return true
+
+	case strings.HasPrefix(line, "+x"):
+		return true
+
+	case anyHunkRegexp.MatchString(line):
 		return true
 	}
 
@@ -206,14 +322,84 @@ func appendPatchLine(hunk *domain.PatchHunk, line string) {
 	}
 
 	switch {
-	case strings.HasPrefix(line, "-"):
+	case strings.HasPrefix(line, "- "):
 		patchLine.Type = "-"
 		patchLine.Text = strings.TrimPrefix(line, "- ")
 
-	case strings.HasPrefix(line, "+"):
+	case strings.HasPrefix(line, "+ "):
 		patchLine.Type = "+"
 		patchLine.Text = strings.TrimPrefix(line, "+ ")
+
+	case strings.HasPrefix(line, "-"):
+		patchLine.Type = "-"
+		patchLine.Text = strings.TrimPrefix(line, "-")
+
+	case strings.HasPrefix(line, "+"):
+		patchLine.Type = "+"
+		patchLine.Text = strings.TrimPrefix(line, "+")
+
+	default:
+		patchLine.Text = line
 	}
 
 	hunk.Lines = append(hunk.Lines, patchLine)
+}
+
+// parseHunkHeader разбирает заголовки вида:
+// 1. Replacement in "src/main.go":35
+// 2. Addition in "src/utils.go":10
+// 3. Deletion in "src/old.go":5
+// 4. Edit in "src/config.go":20
+func parseHunkHeader(line string) (*domain.PatchFile, *domain.PatchHunk) {
+	m := hunkRegexp.FindStringSubmatch(line)
+	if m == nil {
+		return nil, nil
+	}
+
+	var operation string
+
+	// Маппинг типов операций из вывода pijul на внутренние типы
+	switch strings.TrimSpace(m[1]) {
+	case "Addition":
+		operation = "addition"
+	case "Replacement":
+		operation = "replacement"
+	case "Deletion":
+		operation = "deletion"
+	case "Edit":
+		operation = "replacement"
+	default:
+		// Неизвестный тип ханка, игнорируем
+		return nil, nil
+	}
+
+	path := filepath.Clean(m[2])
+
+	// Парсим номер строки из третьей группы захвата
+	lineNum := 1
+	if len(m) > 3 && m[3] != "" {
+		if n, err := strconv.Atoi(m[3]); err == nil {
+			lineNum = n
+		}
+	}
+
+	file := &domain.PatchFile{
+		Operation: operation,
+	}
+
+	switch operation {
+	case "addition":
+		file.Path = path
+
+	case "replacement":
+		file.Path = path
+		file.OldPath = path
+
+	case "deletion":
+		file.OldPath = path
+	}
+
+	return file, &domain.PatchHunk{
+		Line: lineNum,
+	}
 }

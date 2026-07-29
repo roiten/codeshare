@@ -17,6 +17,7 @@ type PatchDetails struct {
 }
 
 type PatchFile struct {
+	OldPath     string      `json:"oldPath,omitempty"`
 	Path        string      `json:"path"`
 	Operation   string      `json:"operation"`
 	IsDirectory bool        `json:"isDirectory"`

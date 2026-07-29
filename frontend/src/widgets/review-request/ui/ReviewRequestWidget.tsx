@@ -1,5 +1,5 @@
-import Dropdown from "@/shared/components/Dropdown/Dropdown";
-import { useReviewRequestForm } from "../model/useReviewRequestForm";
+import { Dropdown } from "@/shared/components/Dropdown";
+import { useReviewRequestForm } from "@/widgets/review-request/hooks/useReviewRequestForm";
 import styles from "./ReviewRequest.module.css";
 
 type ReviewRequestWidgetProps = {
@@ -43,7 +43,10 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
         <div className={styles.formRow}>
           <Dropdown
             title="Choose channel"
-            options={[{ title: "main" }]}
+            options={[{
+              title: "main",
+              value: "main"
+            }]}
             value={form.channel}
             onChange={form.setChannel}
           />

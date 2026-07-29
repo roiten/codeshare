@@ -1,0 +1,108 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(100vh - 64px);
+  padding: var(--space-5) var(--space-6);
+  background: var(--color-background);
+}
+
+.contentHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.contentHeader h2 {
+  margin: 0;
+  font-size: var(--font-secondary);
+  font-weight: 400;
+}
+
+.contentHeader h2::before {
+  content: '> ';
+  color: var(--color-primary);
+}
+
+.contentHeader span {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--font-meta);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settingsBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border: 0;
+  color: var(--color-muted);
+  background: transparent;
+}
+
+.settingsBtn:hover {
+  color: var(--color-primary);
+}
+
+.createReviewBtn {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: 4px;
+  color: #fff;
+  background: var(--color-primary);
+  font-size: var(--font-meta);
+}
+
+.createReviewBtn:hover {
+  background: var(--color-accent);
+}
+
+.workspace {
+  display: flex;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+  flex: 1;
+  min-height: 0;
+  align-items: flex-start;
+}
+
+.sidebar {
+  flex: 0 0 280px;
+  position: sticky;
+  top: var(--space-5);
+  max-height: calc(100vh - 64px - var(--space-6));
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+}
+
+.fileView {
+  flex: 1;
+  min-width: 0;
+  min-height: 400px;
+}
+
+.placeholder {
+  margin: var(--space-4) 0 0;
+  color: var(--color-muted);
+  font-size: var(--font-secondary);
+}
+
+@media (max-width: 640px) {
+  .content {
+    min-height: 50vh;
+    padding: var(--space-4);
+  }
+}

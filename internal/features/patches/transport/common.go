@@ -16,9 +16,7 @@ type PatchesService interface {
 		ctx context.Context,
 		repositoryID int64,
 	) ([]domain.Patch, error)
-	// GetPatchChunk(ctx context.Context, repositoryID int64, patchHash string, page, pageSize int) (domain.ChunkedPatchDetails, error)
 	GetPatch(ctx context.Context, repositoryID int64, patchHash string) (domain.PatchDetails, error)
-	GetFile(ctx context.Context, repositoryID int64, file string) (string, error)
 }
 
 type PatchesHTTPHandler struct {
@@ -47,11 +45,6 @@ func (h *PatchesHTTPHandler) Routes() []app_http_server.Route {
 			Method:  http.MethodGet,
 			Path:    "/repository/patches/{repositoryId}/{patchHash}",
 			Handler: h.GetPatch,
-		},
-		{
-			Method:  http.MethodGet,
-			Path:    "/file/{file}/repository/{repositoryId}",
-			Handler: h.GetFile,
 		},
 		// 		{
 		// 	Method:  http.MethodGet,
@@ -150,43 +143,6 @@ func (h *PatchesHTTPHandler) GetPatch(
 	)
 }
 
-func (h *PatchesHTTPHandler) GetFile(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
-	response := app_response.NewHTTPResponseHandler(
-		h.log,
-		w,
-	)
-
-	repositoryID, err := strconv.ParseInt(
-		r.PathValue("repositoryId"),
-		10,
-		64,
-	)
-	if err != nil {
-		response.ErrorResponse(err, "invalid repository id")
-		return
-	}
-
-	file := r.PathValue("file")
-
-	result, err := h.service.GetFile(
-		r.Context(),
-		repositoryID,
-		file,
-	)
-	if err != nil {
-		response.ErrorResponse(err, "failed to get file")
-		return
-	}
-
-	response.JSONResponse(
-		result,
-		http.StatusOK,
-	)
-}
-
 // func (h *PatchesHTTPHandler) GetPatchChunk(
 // 	w http.ResponseWriter,
 // 	r *http.Request,
@@ -200,17 +156,17 @@ func (h *PatchesHTTPHandler) GetFile(
 // 	}
 
 // 	patchHash := r.PathValue("patchHash")
-	
+
 // 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
 // 	if err != nil || page < 0 {
 // 		page = 0
 // 	}
-	
+
 // 	pageSize, err := strconv.Atoi(r.URL.Query().Get("pageSize"))
 // 	if err != nil || pageSize <= 0 {
-// 		pageSize = 10 
+// 		pageSize = 10
 // 	}
-	
+
 // 	if pageSize > 100 {
 // 		pageSize = 100
 // 	}

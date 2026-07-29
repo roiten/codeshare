@@ -1,9 +1,10 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import { ChakraProviderWrapper } from "./provider/ChakraProvider";
+import {StrictMode} from "react";
+import {createRoot} from "react-dom/client";
+import {BrowserRouter} from "react-router-dom";
+import {ChakraProviderWrapper} from "./provider/ChakraProvider";
 import "./index.css";
 import App from "./App.tsx";
+import {QueryProvider} from "@/app/provider/QueryProvider.tsx";
 
 const rootElement = document.getElementById("root");
 
@@ -14,9 +15,11 @@ if (!rootElement) {
 createRoot(rootElement).render(
     <StrictMode>
         <BrowserRouter>
-            <ChakraProviderWrapper>
-                <App />
-            </ChakraProviderWrapper>
+            <QueryProvider>
+                <ChakraProviderWrapper>
+                    <App/>
+                </ChakraProviderWrapper>
+            </QueryProvider>
         </BrowserRouter>
     </StrictMode>,
 );

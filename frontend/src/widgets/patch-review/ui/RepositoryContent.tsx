@@ -1,6 +1,6 @@
-import type { Patch, PatchDetails } from "@/entities/patch";
+﻿import type { Patch, PatchDetails } from "@/entities/patch";
 import type { Repository } from "@/entities/repository";
-import { PatchList } from "@/features/select-patch";
+import { PatchList } from '@/widgets/patch-list';
 import { PatchDetailsView } from "./PatchDetailsView";
 import styles from "./RepositoryContent.module.css";
 
@@ -88,3 +88,4 @@ function RepositoryContent({
 }
 
 export { RepositoryContent };
+

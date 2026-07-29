@@ -13,7 +13,7 @@ import (
 )
 
 type ReviewsHTTPHandler struct {
-	ReviewService   ReviewService
+	ReviewService ReviewService
 }
 
 type ReviewService interface {
@@ -28,7 +28,7 @@ type ReviewService interface {
 
 func NewReviesHTTPHandler(ReviewService ReviewService) *ReviewsHTTPHandler {
 	return &ReviewsHTTPHandler{
-		ReviewService:   ReviewService,
+		ReviewService: ReviewService,
 	}
 }
 
@@ -60,13 +60,13 @@ func (h *ReviewsHTTPHandler) Routes() []app_http_server.Route {
 			Handler: h.GetReviewsByReviewerId,
 		},
 		{
-			Method: http.MethodPatch,
-			Path: "/status/review/{reviewId}",
+			Method:  http.MethodPatch,
+			Path:    "/status/review/{reviewId}",
 			Handler: h.SetReviewStatus,
 		},
 		{
-			Method: http.MethodGet,
-			Path: "/reviews/my",
+			Method:  http.MethodGet,
+			Path:    "/reviews/my",
 			Handler: h.GetMyReviews,
 		},
 	}
@@ -79,12 +79,13 @@ func (h *ReviewsHTTPHandler) Routes() []app_http_server.Route {
 // }
 
 type CreateReviewRequest struct {
-	Title    string  `json:"title" validate:"required,min=3,max=60"`
-	AssignedId int64 `json:"assignedId" validate:"required"`
-	RepositoryId int64 `json:"repositoryId" validate:"required"`
+	Title        string `json:"title" validate:"required,min=3,max=60"`
+	AssignedId   int64  `json:"assignedId" validate:"required"`
+	RepositoryId int64  `json:"repositoryId" validate:"required"`
+	PijulChannel string `json:"pijulChannel"`
 }
 
-func (h *ReviewsHTTPHandler) CreateReview(rw http.ResponseWriter, r *http.Request)  {
+func (h *ReviewsHTTPHandler) CreateReview(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	log := app_logger.FromContext(ctx)
 	responseHandler := app_http_response.NewHTTPResponseHandler(log, rw)
@@ -117,6 +118,7 @@ func createReviewDomainFromDTO(dto CreateReviewRequest, userId int64) domain.Rev
 		dto.Title,
 		dto.AssignedId,
 		dto.RepositoryId,
+		dto.PijulChannel,
 		userId,
 	)
 }
@@ -168,14 +170,14 @@ func (h *ReviewsHTTPHandler) SetReviewStatus(rw http.ResponseWriter, r *http.Req
 		return
 	}
 
-
 	responseHandler.JSONResponse("Success", http.StatusOK)
 }
 
 type AddPatchRequest struct {
-	PatchHash    string  `json:"patchHash" validate:"required"`
-	ReviewRequestId int64 `json:"reviewRequestId" validate:"required"`
+	PatchHash       string `json:"patchHash" validate:"required"`
+	ReviewRequestId int64  `json:"reviewRequestId" validate:"required"`
 }
+
 func (h *ReviewsHTTPHandler) AddPatchToReview(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	log := app_logger.FromContext(ctx)
@@ -187,9 +189,9 @@ func (h *ReviewsHTTPHandler) AddPatchToReview(rw http.ResponseWriter, r *http.Re
 		return
 	}
 
-	domainPatchRequest := domain.ReviewPatch {
-		ReviewPatchId: -1,
-		PatchHash: request.PatchHash,
+	domainPatchRequest := domain.ReviewPatch{
+		ReviewPatchId:   -1,
+		PatchHash:       request.PatchHash,
 		ReviewRequestId: request.ReviewRequestId,
 	}
 

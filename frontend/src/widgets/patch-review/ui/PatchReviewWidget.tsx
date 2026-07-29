@@ -1,6 +1,6 @@
 import { usePatchDetails } from "@/entities/patch";
 import { RepositoryContent } from "./RepositoryContent";
-import { useReviewPatch } from "../model/useReviewPatch";
+import { useReviewPatch } from "@/widgets/patch-review/hooks/useReviewPatch";
 import styles from "./PatchReviewWidget.module.css";
 
 type PatchReviewWidgetProps = {

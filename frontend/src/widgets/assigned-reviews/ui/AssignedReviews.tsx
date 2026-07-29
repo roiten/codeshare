@@ -4,8 +4,8 @@ import type { ReviewMode } from "@/entities/review";
 import { reviewsApi } from "@/entities/review";
 import { ReviewItem } from "./ReviewItem";
 import { ReviewFilters } from "@/features/review-filter";
-import { useReviews } from "../model/useReviews";
-import { useReviewPatches } from "../model/useReviewPatches";
+import { useReviews } from "@/widgets/assigned-reviews/hooks/useReviews";
+import { useReviewPatches } from "@/widgets/assigned-reviews/hooks/useReviewPatches";
 import styles from "./AssignedReviews.module.css";
 import {Spinner} from "@chakra-ui/react";
 

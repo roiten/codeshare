@@ -67,12 +67,17 @@ func (h *RepositoriesHTTPHandler) Routes() []app_http_server.Route {
 		},
 		{
 			Method:  http.MethodGet,
-			Path:    "repository/{repositoryId}/channels",
+			Path:    "/repository/channels/{repositoryId}",
 			Handler: h.GetChannels,
 		},
 		{
+			Method:  http.MethodPost,
+			Path:    "/repository/channels/{repositoryId}",
+			Handler: h.SetChannel,
+		},
+		{
 			Method:  http.MethodGet,
-			Path:    "repository/{repositoryId}/users",
+			Path:    "/repository/users/{repositoryId}",
 			Handler: h.GetRepositoryUsers,
 		},
 	}
@@ -85,7 +90,7 @@ type CreateRepositoryRequest struct {
 type CreateRepositoryResponse struct {
 	ID        int64  `json:"id"`
 	URL       string `json:"url"`
-	CacheName string `json:"cache_name"`
+	CacheName string `json:"cacheName"`
 }
 
 func (h *RepositoriesHTTPHandler) CreateRep(
@@ -135,7 +140,7 @@ func (h *RepositoriesHTTPHandler) CreateRep(
 type GetRepositoriesResponse struct {
 	ID        int64  `json:"id"`
 	URL       string `json:"url"`
-	CacheName string `json:"cache_name"`
+	CacheName string `json:"cacheName"`
 }
 
 func (h *RepositoriesHTTPHandler) GetRepositories(
@@ -197,6 +202,13 @@ func (h *RepositoriesHTTPHandler) GetAccessibleRepositories(
 func (h *RepositoriesHTTPHandler) SetRepositoryAccess(w http.ResponseWriter, r *http.Request) {
 	response := app_response.NewHTTPResponseHandler(h.log, w)
 
+	ctx := r.Context()
+	_, err := auth.UserIDFromContext(ctx)
+	if err != nil {
+		response.ErrorResponse(err, "unauthorized")
+		return
+	}
+
 	var request domain.ChangeRepositoryAccessRequest
 
 	if err := app_request.DecodeAndValidateRequest(r, &request); err != nil {
@@ -204,8 +216,8 @@ func (h *RepositoriesHTTPHandler) SetRepositoryAccess(w http.ResponseWriter, r *
 		return
 	}
 
-	err := h.service.ChangeRepositoryAccess(
-		r.Context(),
+	err = h.service.ChangeRepositoryAccess(
+		ctx,
 		request,
 	)
 	if err != nil {
@@ -220,6 +232,23 @@ func (h *RepositoriesHTTPHandler) SetRepositoryAccess(w http.ResponseWriter, r *
 }
 
 func (h *RepositoriesHTTPHandler) DeleteRepositoryAccess(w http.ResponseWriter, r *http.Request) {}
+
+func (h *RepositoriesHTTPHandler) SetChannel(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	responseHandler := app_response.NewHTTPResponseHandler(h.log, w)
+
+	request =
+
+	err = h.service.SetRepositoryChannel(r.Context(), request)
+	if err != nil {
+		responseHandler.ErrorResponse(err, "failed to change channel")
+		return
+	}
+
+	responseHandler.JSONResponse("Success", http.StatusOK)
+}
 
 func (h *RepositoriesHTTPHandler) GetChannels(
 	w http.ResponseWriter,

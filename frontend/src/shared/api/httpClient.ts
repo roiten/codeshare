@@ -29,6 +29,9 @@ function unwrapApiResponse<T>({ data, error, response }: ApiResult<T>): T {
     throw new HttpError(response.status, "The server returned an empty API response");
   }
 
+  // Замечание: если бэкенд присылает JSON `null` (Go nil slice для пустого
+  // списка), сюда придёт null. normalize этого случая делается в конкретных
+  // API-методах через Array.isArray(...) — см. accessApi.getRepositoryUsers.
   return data;
 }
 

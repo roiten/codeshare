@@ -711,6 +711,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /project/structure/{repositoryId}:
+    get:
+      summary: Get flat structure of repository files and directories
+      description: Returns a flat list of all files and directories in the specified repository, excluding system folders (.git, node_modules, etc.).
+      operationId: getProjectStructure
+      tags:
+        - Files
+      parameters:
+        - name: repositoryId
+          in: path
+          required: true
+          description: Unique repository identifier
+          schema:
+            type: integer
+            format: int64
+            example: 123
+      responses:
+        '200':
+          description: Structure successfully retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FileItem'
+        '400':
+          description: Invalid repository ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Repository not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /patch:
     post:
       tags:
@@ -1138,7 +1182,7 @@ paths:
               example:
                 code: 500
                 message: "Internal server error"
-  /repository/{repositoryId}/users:
+  /repository/users/{repositoryId}:
     get:
       tags:
         - Repositories
@@ -1295,7 +1339,7 @@ components:
       required:
         - id
         - url
-        - cache_name
+        - cacheName
       properties:
         id:
           type: integer
@@ -1303,7 +1347,7 @@ components:
         url:
           type: string
           format: uri
-        cache_name:
+        cacheName:
           type: string
 
     RepositoryWithAccess:
@@ -1311,8 +1355,8 @@ components:
       required:
         - id
         - url
-        - cache_name
-        - access_level
+        - cacheName
+        - accessLevel
       properties:
         id:
           type: integer
@@ -1320,9 +1364,9 @@ components:
         url:
           type: string
           format: uri
-        cache_name:
+        cacheName:
           type: string
-        access_level:
+        accessLevel:
           type: string
 
     CreateRepositoryRequest:
@@ -1370,10 +1414,13 @@ components:
       type: object
       required:
         - path
+        - oldPath
         - operation
         - isDirectory
         - hunks
       properties:
+        oldPath:
+          type: string
         path:
           type: string
         operation:
@@ -1420,6 +1467,7 @@ components:
         - title
         - assignedId
         - repositoryId
+        - pijulChannel
       properties:
         title:
           type: string
@@ -1442,6 +1490,8 @@ components:
           format: int64
           description: ID автора
           example: 675
+        pijulChannel:
+          type: string
 
     ReviewResponse:
       type: object
@@ -1636,7 +1686,6 @@ components:
       type: object
       required:
         - repositoryId
-        - actorId
         - userId
         - accessLevel
       properties:
@@ -1645,12 +1694,6 @@ components:
           format: int64
           description: ID of the repository
           example: 123
-          minimum: 1
-        actorId:
-          type: integer
-          format: int64
-          description: ID of the user performing the action (for audit/logging)
-          example: 1
           minimum: 1
         userId:
           type: integer
@@ -1692,3 +1735,21 @@ components:
             - modifier
             - owner
           example: "modifier"
+
+    FileItem:
+      type: object
+      required:
+        - path
+        - type
+      properties:
+        path:
+          type: string
+          description: Relative path to the file or directory from the repository root (always uses forward slashes `/`)
+          example: "src/components/Button.tsx"
+        type:
+          type: string
+          description: File system element type
+          enum:
+            - file
+            - dir
+          example: "file"

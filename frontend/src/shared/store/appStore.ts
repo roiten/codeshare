@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import type { Repository } from '../../modules/repositories/types';
+﻿import { useSyncExternalStore } from 'react';
+import type { Repository } from '@/entities/repository';
 
 type AppState = {
   selectedRepository: Repository | null;
@@ -57,3 +57,4 @@ const appStoreActions = {
 };
 
 export { appStoreActions, useAppStore };
+

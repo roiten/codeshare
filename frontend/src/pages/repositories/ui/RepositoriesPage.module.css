@@ -1,0 +1,11 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) 1fr;
+  min-height: calc(100vh - 64px);
+}
+
+@media (max-width: 640px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+}
