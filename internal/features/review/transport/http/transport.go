@@ -8,6 +8,8 @@ import (
 	app_http_response "codeshare/internal/app/transport/http/response"
 	app_http_server "codeshare/internal/app/transport/http/server"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 )
@@ -143,10 +145,6 @@ func (h *ReviewsHTTPHandler) GetReviewById(rw http.ResponseWriter, r *http.Reque
 	responseHandler.JSONResponse(review, http.StatusOK)
 }
 
-type UpdateReviewStatusRequest struct {
-	Status string `json:"status" validate:"required,oneof=open answered closed"`
-}
-
 func (h *ReviewsHTTPHandler) SetReviewStatus(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	log := app_logger.FromContext(ctx)
@@ -158,13 +156,22 @@ func (h *ReviewsHTTPHandler) SetReviewStatus(rw http.ResponseWriter, r *http.Req
 		return
 	}
 
-	var request UpdateReviewStatusRequest
-	if err := app_http_request.DecodeAndValidateRequest(r, &request); err != nil {
-		responseHandler.ErrorResponse(err, "failed to decode and validate request body")
+	var status string
+	if err := json.NewDecoder(r.Body).Decode(&status); err != nil {
+		responseHandler.ErrorResponse(err, "invalid request body")
 		return
 	}
 
-	err = h.ReviewService.SetReviewStatus(ctx, reviewId, request.Status)
+	validStatuses := map[string]bool{"open": true, "answered": true, "closed": true, "in_progress": true}
+	if !validStatuses[status] {
+		responseHandler.ErrorResponse(
+			fmt.Errorf("invalid status: must be one of open, answered, closed"),
+			"validation failed",
+		)
+		return
+	}
+
+	err = h.ReviewService.SetReviewStatus(ctx, reviewId, status)
 	if err != nil {
 		responseHandler.ErrorResponse(err, "failed to update review status")
 		return

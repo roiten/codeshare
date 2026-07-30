@@ -8,15 +8,10 @@ import {
 } from '@chakra-ui/react';
 import {FiChevronDown, FiChevronUp} from 'react-icons/fi';
 import {useState} from 'react';
-import {useDebounceSearch, useDropdownSelection} from "@/shared/components/Dropdown";
-
-type Option = {
-    title: string;
-    value: string;
-};
+import {Option, useDebounceSearch, useDropdownSelection} from "@/shared/components/Dropdown";
 
 type DropdownProps = {
-    title: string;
+    title?: string;
     options: Option[];
     value?: string;
     onChange?: (value: string) => void;
@@ -31,7 +26,7 @@ type DropdownProps = {
 
 const Dropdown = (
     {
-        title,
+        title = '',
         options,
         value,
         onChange,

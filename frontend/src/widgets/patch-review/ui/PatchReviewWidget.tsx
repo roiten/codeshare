@@ -27,6 +27,7 @@ function PatchReviewWidget({ reviewId }: PatchReviewWidgetProps) {
     <main className={styles.reviewPage}>
       <RepositoryContent
         repository={repository}
+        reviewId={reviewId}
         patchList={patchList}
         details={details}
       />

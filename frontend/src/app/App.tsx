@@ -39,6 +39,10 @@ function App() {
             element={<ReviewRequestPage />}
           />
           <Route
+            path="/review/edit/:repositoryId/:reviewId"
+            element={<ReviewRequestPage />}
+          />
+          <Route
             path="/review"
             element={<Navigate to="/reviews/assigned" replace />}
           />

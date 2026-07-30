@@ -1,6 +1,6 @@
 import styles from './ReviewFilters.module.css';
 
-type FilterType = 'all' | 'open' | 'answered' | 'closed';
+type FilterType = 'all' | 'open' | 'in_progress' | 'answered' | 'closed';
 
 interface ReviewFiltersProps {
   activeFilter: FilterType;
@@ -12,6 +12,7 @@ export function ReviewFilters({ activeFilter, counts, onFilterChange }: ReviewFi
   const filters: { key: FilterType; label: string }[] = [
     { key: 'all', label: 'all' },
     { key: 'open', label: 'open' },
+    { key: 'in_progress', label: 'in progress' },
     { key: 'answered', label: 'answered' },
     { key: 'closed', label: 'closed' },
   ];

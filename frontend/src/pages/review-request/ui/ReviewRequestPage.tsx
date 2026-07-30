@@ -2,9 +2,19 @@ import { useParams } from "react-router-dom";
 import { ReviewRequestWidget } from "@/widgets/review-request";
 
 function ReviewRequestPage() {
-  const { repositoryId } = useParams<{ repositoryId: string }>();
+  const { repositoryId, reviewId: reviewIdString } = useParams<{ 
+    repositoryId: string; 
+    reviewId?: string; 
+  }>();
 
-  return <ReviewRequestWidget repositoryId={repositoryId} />;
+  const reviewId = reviewIdString ? Number(reviewIdString) : undefined;
+
+  return (
+    <ReviewRequestWidget 
+      repositoryId={repositoryId} 
+      reviewId={reviewId} 
+    />
+  );
 }
 
 export { ReviewRequestPage };

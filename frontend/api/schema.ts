@@ -245,6 +245,22 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/review/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         /**
          * Update pages status
          * @description Изменяет статус запроса на ревью
@@ -670,14 +686,12 @@ export interface components {
              */
             reviewRequestId?: number;
         };
-        UpdateReviewStatusRequest: {
-            /**
-             * @description Новый статус ревью
-             * @example closed
-             * @enum {string}
-             */
-            status: "open" | "in_progress" | "closed" | "rejected";
-        };
+        /**
+         * @description Новый статус ревью
+         * @example closed
+         * @enum {string}
+         */
+        UpdateReviewStatusRequest: "open" | "in_progress" | "closed" | "rejected";
         CreateCommentRequest: {
             /**
              * Format: int64

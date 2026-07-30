@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import type { Patch } from "@/entities/patch";
-import type { Repository } from "@/entities/repository";
-import type { ReviewPatch } from "@/entities/review";
-import { reviewsApi } from "@/entities/review";
-import { repositoriesApi } from "@/entities/repository";
-import { appStoreActions, useAppStore } from "@/shared/store/appStore";
+import { useEffect, useMemo, useState } from 'react';
+import type { Patch } from '@/entities/patch';
+import type { Repository } from '@/entities/repository';
+import type { ReviewPatch } from '@/entities/review';
+import { reviewsApi } from '@/entities/review';
+import { repositoriesApi } from '@/entities/repository';
+import { appStoreActions, useAppStore } from '@/shared/store/appStore';
 
 type ReviewPatchData = {
   repository: Repository | null;
@@ -16,7 +16,7 @@ function useReviewPatch(reviewId: number | undefined) {
   const [data, setData] = useState<ReviewPatchData>({
     repository: null,
     patches: null,
-    error: "",
+    error: '',
   });
   const selectedHash = useAppStore((state) => state.selectedPatchHash);
 
@@ -31,19 +31,19 @@ function useReviewPatch(reviewId: number | undefined) {
 
     async function loadReviewPatches() {
       if (!reviewId || Number.isNaN(reviewId)) {
-        setData({ repository: null, patches: [], error: "Invalid review id" });
+        setData({ repository: null, patches: [], error: 'Invalid review id' });
         return;
       }
 
-      setData({ repository: null, patches: null, error: "" });
-      appStoreActions.selectPatch("");
+      setData({ repository: null, patches: null, error: '' });
+      appStoreActions.selectPatch('');
 
       try {
         const review = await reviewsApi.getById(reviewId);
         const repositoryId = review.repositoryId;
 
         if (!repositoryId) {
-          throw new Error("Review does not include repository id");
+          throw new Error('Review does not include repository id');
         }
 
         const [repositories, reviewPatches, repositoryPatches] =
@@ -55,15 +55,16 @@ function useReviewPatch(reviewId: number | undefined) {
 
         if (cancelled) return;
 
-        const currentRepository =
-          repositories.find((item) => item.id === repositoryId) ?? {
-            id: repositoryId,
-            url: "",
-            cache_name: `repository-${repositoryId}`,
-          };
+        const currentRepository = repositories.find(
+          (item) => item.id === repositoryId
+        ) ?? {
+          id: repositoryId,
+          url: '',
+          cacheName: `repository-${repositoryId}`,
+        };
 
         const repositoryPatchMap = new Map(
-          repositoryPatches.map((patch) => [patch.hash, patch]),
+          repositoryPatches.map((patch) => [patch.hash, patch])
         );
 
         const patchList = (reviewPatches as ReviewPatch[])
@@ -75,11 +76,15 @@ function useReviewPatch(reviewId: number | undefined) {
                 hash,
                 authors: [],
                 message: hash,
-              },
+              }
           );
 
-        setData({ repository: currentRepository, patches: patchList, error: "" });
-        appStoreActions.selectPatch(patchList[0]?.hash ?? "");
+        setData({
+          repository: currentRepository,
+          patches: patchList,
+          error: '',
+        });
+        appStoreActions.selectPatch(patchList[0]?.hash ?? '');
       } catch (reason) {
         if (!cancelled) {
           setData({
@@ -88,7 +93,7 @@ function useReviewPatch(reviewId: number | undefined) {
             error:
               reason instanceof Error
                 ? reason.message
-                : "Could not load review patches",
+                : 'Could not load review patches',
           });
         }
       }
@@ -108,7 +113,7 @@ function useReviewPatch(reviewId: number | undefined) {
       setSelectedHash: appStoreActions.selectPatch,
       error: data.error,
     }),
-    [data.error, data.patches, selectedHash],
+    [data.error, data.patches, selectedHash]
   );
 
   return { repository: data.repository, patchList };

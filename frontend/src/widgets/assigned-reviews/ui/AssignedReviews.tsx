@@ -36,7 +36,7 @@ function AssignedReviews({ mode }: AssignedReviewsProps) {
   const { reviews, isLoading, error } = useReviews(mode, reviewerId);
   const patchesMap = useReviewPatches(reviews);
 
-  const [activeFilter, setActiveFilter] = useState<'all'|'open'|'answered'|'closed'>('all');
+  const [activeFilter, setActiveFilter] = useState<'all'|'open'|'in_progress'|'answered'|'closed'>('all');
 
   const filteredReviews = reviews ? reviews.filter(review => {
     if (activeFilter === 'all') return true;
@@ -46,6 +46,7 @@ function AssignedReviews({ mode }: AssignedReviewsProps) {
   const counts = {
     all: reviews ? reviews.length : 0,
     open: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'open').length : 0,
+    in_progress: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'in_progress').length : 0,
     answered: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'answered').length : 0,
     closed: reviews ? reviews.filter(r => r.status?.toLowerCase() === 'closed').length : 0,
   };

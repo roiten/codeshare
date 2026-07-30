@@ -42,7 +42,7 @@ export function FileTreeItem({
                 onClick={handleClick}
             >
                 {node.type === 'dir' && (
-                    <span className={styles.icon}>{isExpanded ? '▼' : '▶'}</span>
+                    <span className={styles.icon}>{isExpanded ? 'v' : '>'}</span>
                 )}
                 <span className={styles.name}>{node.name}</span>
             </div>

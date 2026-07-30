@@ -42,7 +42,7 @@ func (h *RepositoriesHTTPHandler) Routes() []app_http_server.Route {
 	return []app_http_server.Route{
 		{
 			Method:  http.MethodPost,
-			Path:    "/repositories",
+			Path:    "/repository",
 			Handler: h.CreateRep,
 		},
 		{
@@ -239,13 +239,13 @@ func (h *RepositoriesHTTPHandler) SetChannel(
 ) {
 	responseHandler := app_response.NewHTTPResponseHandler(h.log, w)
 
-	request =
+	// request =
 
-	err = h.service.SetRepositoryChannel(r.Context(), request)
-	if err != nil {
-		responseHandler.ErrorResponse(err, "failed to change channel")
-		return
-	}
+	// err = h.service.SetRepositoryChannel(r.Context(), request)
+	// if err != nil {
+		// responseHandler.ErrorResponse(err, "failed to change channel")
+		// return
+	// }
 
 	responseHandler.JSONResponse("Success", http.StatusOK)
 }

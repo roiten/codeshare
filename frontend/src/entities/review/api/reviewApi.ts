@@ -1,12 +1,14 @@
 import { apiClient, unwrapApiResponse } from '@/shared/api/httpClient';
 import type { User } from '@/entities/user/types';
-import type {
-  ReviewPatch,
-  ReviewResponse,
-} from '../types';
+import type { ReviewPatch, ReviewResponse, ReviewStatus } from '../types';
 
 export const reviewsApi = {
-  async create(title: string, assignedId: number, repositoryId: number, pijulChannel: string) {
+  async create(
+    title: string,
+    assignedId: number,
+    repositoryId: number,
+    pijulChannel: string
+  ) {
     return unwrapApiResponse(
       await apiClient.POST('/review', {
         body: { title, assignedId, repositoryId, pijulChannel },
@@ -52,5 +54,13 @@ export const reviewsApi = {
 
   async getCurrentUserWithAuth(): Promise<User> {
     return unwrapApiResponse(await apiClient.GET('/user/me'));
+  },
+  async setReviewStatus(reviewId: number, status: ReviewStatus) {
+    return unwrapApiResponse(
+      await apiClient.PATCH('/status/review/{reviewId}', {
+        params: { path: { reviewId } },
+        body: status,
+      })
+    );
   },
 };

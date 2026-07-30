@@ -495,6 +495,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /status/review/{reviewId}:
     patch:
       tags:
         - Reviews
@@ -728,32 +730,32 @@ paths:
             format: int64
             example: 123
       responses:
-        '200':
+        "200":
           description: Structure successfully retrieved
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/FileItem'
-        '400':
+                  $ref: "#/components/schemas/FileItem"
+        "400":
           description: Invalid repository ID
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
           description: Repository not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
           description: Internal server error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /patch:
     post:
@@ -1079,7 +1081,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ChangeRepositoryAccessRequest'
+              $ref: "#/components/schemas/ChangeRepositoryAccessRequest"
             examples:
               grantReaderAccess:
                 summary: Grant reader access
@@ -1103,7 +1105,7 @@ paths:
                   userId: 456
                   accessLevel: "owner"
       responses:
-        '200':
+        "200":
           description: Access changed successfully
           content:
             application/json:
@@ -1125,12 +1127,12 @@ paths:
                     type: string
                     enum: [reader, modifier, owner]
                     example: "modifier"
-        '400':
+        "400":
           description: Bad request - invalid parameters
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
               examples:
                 invalidAccessLevel:
                   value:
@@ -1140,21 +1142,21 @@ paths:
                   value:
                     code: 400
                     message: "repositoryId, userId and accessLevel are required fields"
-        '403':
+        "403":
           description: Forbidden - insufficient permissions
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
               example:
                 code: 403
                 message: "User doesn't have permission to change access for this repository"
-        '404':
+        "404":
           description: Not found - repository or user doesn't exist
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
               examples:
                 repositoryNotFound:
                   value:
@@ -1164,21 +1166,21 @@ paths:
                   value:
                     code: 404
                     message: "User with id 456 not found"
-        '409':
+        "409":
           description: Conflict - operation cannot be completed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
               example:
                 code: 409
                 message: "Cannot remove last owner from repository"
-        '500':
+        "500":
           description: Internal server error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
               example:
                 code: 500
                 message: "Internal server error"
@@ -1234,7 +1236,6 @@ paths:
               example:
                 code: 500
                 message: "Internal server error"
-
 
 components:
   securitySchemes:
@@ -1563,15 +1564,10 @@ components:
           example: 123
 
     UpdateReviewStatusRequest:
-      type: object
-      required:
-        - status
-      properties:
-        status:
-          type: string
-          description: Новый статус ревью
-          enum: [open, in_progress, closed, rejected]
-          example: "closed"
+      type: string
+      description: Новый статус ревью
+      enum: [open, in_progress, closed, rejected]
+      example: "closed"
 
     CreateCommentRequest:
       type: object

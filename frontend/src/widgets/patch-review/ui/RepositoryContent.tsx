@@ -3,9 +3,13 @@ import type { Repository } from "@/entities/repository";
 import { PatchList } from '@/widgets/patch-list';
 import { PatchDetailsView } from "./PatchDetailsView";
 import styles from "./RepositoryContent.module.css";
+import { useNavigate } from "react-router-dom";
+import { ReviewStatusDropdown } from "@/features/change-review-status";
+import { useReviewStatus } from "../hooks/useReviewStatus";
 
 type RepositoryContentProps = {
   repository: Repository | null;
+  reviewId: number,
   patchList: {
     patches: Patch[] | null;
     selectedHash: string;
@@ -20,9 +24,13 @@ type RepositoryContentProps = {
 
 function RepositoryContent({
   repository,
+  reviewId,
   patchList,
   details,
 }: RepositoryContentProps) {
+  const navigate = useNavigate()
+  const {status, error} = useReviewStatus(reviewId)
+
   if (!repository) {
     return (
       <section className={styles.content}>
@@ -37,9 +45,14 @@ function RepositoryContent({
     <section className={styles.content}>
       <header className={styles.contentHeader}>
         <div>
-          <h2>{repository.cache_name}</h2>
+          <h2>{repository.cacheName}</h2>
           <span>Patches</span>
         </div>
+
+        {/* <span>Rejected</span> */}
+        
+        {status && <ReviewStatusDropdown reviewId={reviewId} currentStatus={status} />}
+        <span onClick={() => navigate(`/review/edit/${repository.id}/${reviewId}`)}>Править</span>
       </header>
 
       {

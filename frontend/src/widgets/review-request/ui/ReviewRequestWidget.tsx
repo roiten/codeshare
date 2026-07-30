@@ -1,18 +1,34 @@
+import { useMemo } from "react";
 import { Dropdown } from "@/shared/components/Dropdown";
-import { useReviewRequestForm } from "@/widgets/review-request/hooks/useReviewRequestForm";
+import { useReviewRequestForm, useSearchUsers } from "@/features/adjust-review-request";
 import styles from "./ReviewRequest.module.css";
 
 type ReviewRequestWidgetProps = {
   repositoryId: string | undefined;
+  reviewId?: number;
 };
 
-function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
-  const form = useReviewRequestForm(repositoryId);
+function ReviewRequestWidget({ repositoryId, reviewId }: ReviewRequestWidgetProps) {
+  const form = useReviewRequestForm(repositoryId, reviewId);
+  const userSearch = useSearchUsers();
+
+  const filteredPatches = useMemo(() => {
+    if (!form.patchSearchQuery.trim()) {
+      return form.availablePatches;
+    }
+    const query = form.patchSearchQuery.toLowerCase().trim();
+    return form.availablePatches.filter(
+      (patch) =>
+        patch.hash.toLowerCase().includes(query) ||
+        patch.message.toLowerCase().includes(query) ||
+        (patch.authors && patch.authors.some((author) => author.toLowerCase().includes(query)))
+    );
+  }, [form.availablePatches, form.patchSearchQuery]);
 
   if (form.repositoryLoading) {
     return (
       <div className={styles.reviewRequest}>
-        {/* <span className={styles.title}>Loading repository...</span> */}
+        <span className={styles.title}>Loading repository...</span>
       </div>
     );
   }
@@ -25,16 +41,28 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
     );
   }
 
+  const userOptions = form.possibleAssignees.map((user) => ({
+    title: user.email,
+    value: String(user.id),
+  }));
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    form.handleSubmit();
+  };
+
   return (
     <div className={styles.reviewRequest}>
-      <span className={styles.title}>New review request for {form.repository.cache_name}</span>
+      <span className={styles.title}>
+        {form.mode === "create" ? "New" : "Edit"} review request for {form.repository.cacheName}
+      </span>
 
-      <form onSubmit={form.handleSubmit} className={styles.form}>
+      <form onSubmit={handleFormSubmit} className={styles.form}>
         <div className={styles.textareaRow}>
           <textarea
             className={styles.textarea}
-            value={form.text}
-            onChange={(event) => form.setText(event.target.value)}
+            value={form.title}
+            onChange={(e) => form.setTitle(e.target.value)}
             placeholder="Write a review request title..."
             autoFocus
           />
@@ -43,10 +71,7 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
         <div className={styles.formRow}>
           <Dropdown
             title="Choose channel"
-            options={[{
-              title: "main",
-              value: "main"
-            }]}
+            options={[{ title: "main", value: "main" }]}
             value={form.channel}
             onChange={form.setChannel}
           />
@@ -55,15 +80,19 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
         <div className={styles.formRow}>
           <Dropdown
             title="Assignee user"
-            options={form.options}
-            value={form.assignee}
-            onChange={form.handleAssigneeChange}
+            options={userOptions}
+            value={form.assigneeId ? String(form.assigneeId) : ""}
+            onChange={(value) => form.setAssigneeId(Number(value))}
             searchable={true}
-            loading={form.loading}
-            onSearch={form.handleSearch}
+            loading={userSearch.loading}
+            onSearch={userSearch.handleSearch}
             placeholder="Search users by login..."
             minSearchLength={2}
-            noResultsMessage={form.possibleAssignee === null ? "Start typing to search users" : "No users found"}
+            noResultsMessage={
+              form.possibleAssignees.length === 0 && userSearch.searchQuery.length < 2
+                ? "Start typing to search users"
+                : "No users found"
+            }
           />
         </div>
 
@@ -73,7 +102,9 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
             <span className={styles.patchesCount}>
               {form.selectedPatches.length} / {form.availablePatches.length} selected
             </span>
-            {form.patchesLoading && <span className={styles.loadingIndicator}>Loading...</span>}
+            {form.patchesLoading && (
+              <span className={styles.loadingIndicator}>Loading...</span>
+            )}
           </div>
 
           <div className={styles.patchSearchWrapper}>
@@ -89,7 +120,7 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
               <button
                 type="button"
                 className={styles.clearSearch}
-                onClick={form.handleClearPatchSearch}
+                onClick={() => form.setPatchSearchQuery("")}
               >
                 ×
               </button>
@@ -97,7 +128,7 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
           </div>
 
           <div className={styles.patchesList}>
-            {form.filteredPatches.length === 0 ? (
+            {filteredPatches.length === 0 ? (
               <div className={styles.noPatches}>
                 {form.patchesLoading ? "Loading patches..." : "No patches available"}
               </div>
@@ -107,32 +138,41 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
                   <button
                     type="button"
                     className={styles.selectAllButton}
-                    onClick={form.handleSelectAll}
+                    onClick={form.selectAllPatches}
                   >
-                    {form.selectedPatches.length === form.filteredPatches.length && form.filteredPatches.length > 0 ? 'Deselect all' : 'Select all'}
+                    {form.selectedPatches.length === filteredPatches.length &&
+                    filteredPatches.length > 0
+                      ? "Deselect all"
+                      : "Select all"}
                   </button>
                   {form.selectedPatches.length > 0 && (
                     <button
                       type="button"
                       className={styles.removeAllButton}
-                      onClick={form.handleRemoveAll}
+                      onClick={form.deselectAllPatches}
                     >
                       Remove all
                     </button>
                   )}
                 </div>
-                {form.filteredPatches.map(patch => {
-                  const isSelected = form.selectedPatches.some(p => p.hash === patch.hash);
+
+                {filteredPatches.map((patch) => {
+                  const isSelected = form.selectedPatches.some((p) => p.hash === patch.hash);
                   return (
                     <div
                       key={patch.hash}
-                      className={`${styles.patchItem} ${isSelected ? styles.patchItemSelected : ''}`}
-                      onClick={(e) => form.handlePatchToggle(patch.hash, e)}
+                      className={`${styles.patchItem} ${
+                        isSelected ? styles.patchItemSelected : ""
+                      }`}
+                      onClick={() => form.togglePatch(patch.hash)}
                     >
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={(e) => form.handlePatchCheckboxChange(patch.hash, e)}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          form.togglePatch(patch.hash);
+                        }}
                         onClick={(e) => e.stopPropagation()}
                         className={styles.patchCheckbox}
                       />
@@ -141,7 +181,7 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
                         <span className={styles.patchMessage}>{patch.message}</span>
                         {patch.authors && patch.authors.length > 0 && (
                           <span className={styles.patchAuthors}>
-                            by {patch.authors.join(', ')}
+                            by {patch.authors.join(", ")}
                           </span>
                         )}
                         {patch.timestamp && (
@@ -161,7 +201,7 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
             <div className={styles.selectedPatchesSummary}>
               <span className={styles.selectedPatchesLabel}>Selected patches:</span>
               <div className={styles.selectedPatchesTags}>
-                {form.selectedPatches.map(patch => (
+                {form.selectedPatches.map((patch) => (
                   <span key={patch.hash} className={styles.patchTag}>
                     {patch.hash.substring(0, 8)}
                     <button
@@ -169,7 +209,7 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
                       className={styles.removePatchTag}
                       onClick={(e) => {
                         e.stopPropagation();
-                        form.handlePatchToggle(patch.hash);
+                        form.removePatch(patch.hash);
                       }}
                     >
                       ×
@@ -182,13 +222,14 @@ function ReviewRequestWidget({ repositoryId }: ReviewRequestWidgetProps) {
         </div>
 
         <button
-          type="button"
+          type="submit"
           className={styles.submitButton}
-          disabled={form.isCreating || !form.text.trim() || !form.assignee || !form.repository}
-          onClick={form.handleButtonClick}
+          disabled={form.isSubmitting || !form.title.trim() || !form.assigneeId || !form.repository}
         >
-          [Create Review]
+          {form.mode === "create" ? "[Create Review]" : "[Update Review]"}
         </button>
+
+        {form.error && <div>{form.error}</div>}
       </form>
     </div>
   );
